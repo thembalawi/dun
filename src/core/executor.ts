@@ -62,7 +62,7 @@ export function makeTaskLogger(name: string): TaskLogger {
 	};
 }
 
-export function buildCtx(task: Task, inputs: CtxInputs): TaskCtx<unknown, unknown, Readonly<Record<string, unknown>>> {
+export function buildCtx(task: Task, inputs: CtxInputs): TaskCtx<unknown, unknown> {
 	return {
 		$: makeTaskShell(task.cwd, inputs.shellEnv),
 		env: inputs.env,
@@ -107,7 +107,7 @@ export function normalizeOutput(task: Pick<Task, "name">, value: unknown): unkno
  */
 export async function runTaskFunction(
 	task: Task,
-	ctx: TaskCtx<unknown, unknown, Readonly<Record<string, unknown>>>,
+	ctx: TaskCtx<unknown, unknown>,
 ): Promise<unknown> {
 	if (task.run === undefined) {
 		return undefined;

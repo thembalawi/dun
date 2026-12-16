@@ -146,7 +146,7 @@ export async function schedule(opts: ScheduleOptions): Promise<ScheduleOutcome> 
 			}
 		})();
 		running.add(tracked);
-		tracked.finally(() => running.delete(tracked));
+		void tracked.finally(() => running.delete(tracked));
 	};
 
 	const onSettled = (name: string, ok: boolean): void => {

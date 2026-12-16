@@ -324,10 +324,7 @@ function parseOptions(
 			options: options as NonNullable<Parameters<typeof parseArgs>[0]>["options"],
 			strict: true,
 			allowPositionals: true,
-		}) as {
-			values: Record<string, unknown>;
-			positionals: string[];
-		};
+		});
 	} catch (error) {
 		const message = error instanceof Error ? error.message.split("\n")[0] : String(error);
 		throw new DunError("usage", `${message} Run "dun --help" for usage.`);
@@ -378,7 +375,7 @@ export function parseCli(argv: readonly string[]): ParsedCli {
 	const tail = head.slice(firstPos);
 	const first = tail[0];
 	const isSub = first !== undefined && SUBCOMMANDS.has(first);
-	const sub = isSub ? (first as string) : undefined;
+	const sub = isSub ? first : undefined;
 
 	// 3. Subcommands parse their own tail flags strictly (plus globals anywhere),
 	// except run-like ones, whose tail after the task names belongs to the task.

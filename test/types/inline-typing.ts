@@ -3,6 +3,7 @@
  * command tasks, inline env/args typing (no task()), schema flags, choices,
  * steps/finally name checks, modes, namespaces. Gated by `tsc --noEmit`.
  */
+/* oxlint-disable no-unused-vars, no-unused-expressions, typescript/no-unnecessary-type-parameters -- type assertions: the helpers exist for their types, and each bare read is a @ts-expect-error case. */
 
 import { z } from "zod";
 import type { RawEnv, Shell } from "~/index";

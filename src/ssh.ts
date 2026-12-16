@@ -265,7 +265,7 @@ class RemoteCommandPromise extends Promise<RemoteResult> implements RemoteComman
 		this.#settle = settle as Settle;
 	}
 
-	// biome-ignore lint/suspicious/noThenProperty: a remote command is awaited like Bun Shell's `$`; starting on the first `then` is the point.
+	// oxlint-disable-next-line unicorn/no-thenable -- a remote command is awaited like Bun Shell's `$`; starting on the first `then` is the point.
 	override then<A = RemoteResult, B = never>(
 		onFulfilled?: ((value: RemoteResult) => A | PromiseLike<A>) | null,
 		onRejected?: ((reason: unknown) => B | PromiseLike<B>) | null,

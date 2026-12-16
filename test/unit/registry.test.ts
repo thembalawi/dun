@@ -15,7 +15,9 @@ import {
 } from "~/cli/registry";
 import { ENV_PREFIX } from "~/core/identity";
 
+// oxlint-disable-next-line typescript/no-unnecessary-type-parameters -- the exact-equality check needs T on each side.
 type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false;
+// oxlint-disable-next-line typescript/no-unnecessary-type-parameters -- T is the assertion: it must extend true.
 function assertType<T extends true>(): T | undefined {
 	return undefined;
 }

@@ -210,7 +210,7 @@ export async function runWithInput(
 			},
 		},
 	);
-	proc.stdin.write(input);
+	await proc.stdin.write(input);
 	await proc.stdin.end();
 	const [stdout, stderr, exitCode] = await Promise.all([
 		new Response(proc.stdout).text(),

@@ -176,7 +176,7 @@ export function askForArgs(task: Task): string[] {
 }
 
 export async function pickCommand(flags: GlobalFlags): Promise<number> {
-	if (process.stdin.isTTY !== true) {
+	if (!process.stdin.isTTY) {
 		throw new DunError("usage", 'dun -i needs an interactive terminal. List tasks with "dun".');
 	}
 	const { loadProjectFromCwd } = await import("~/cli/load");

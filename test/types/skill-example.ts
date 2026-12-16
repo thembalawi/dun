@@ -1,6 +1,7 @@
 // The "Writing tasks" example from skills/dun/SKILL.md, verbatim (import path aside).
 // test/unit/skill.test.ts fails when the two drift apart; tsc keeps the example honest.
-// Excluded from biome (biome.json): it must stay byte-identical to the skill's example.
+// Excluded from oxfmt (.oxfmtrc.json): it must stay byte-identical to the skill's example.
+// oxlint-disable no-unused-vars -- the example names the context fields a task gets.
 
 import { defineTasks, ns } from "~/index";
 import { z } from "zod";

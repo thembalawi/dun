@@ -65,7 +65,7 @@ export class Lifecycle {
 		};
 		this.#children.add(child);
 		this.#traits.set(proc, traits);
-		proc.exited.finally(() => this.#children.delete(child));
+		void proc.exited.finally(() => this.#children.delete(child));
 	}
 
 	/** Stop one child cooperatively; escalate to a tree kill after grace. */

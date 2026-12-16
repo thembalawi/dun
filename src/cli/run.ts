@@ -300,6 +300,7 @@ interface ExecOutcome {
 
 /** Whether a person is at a terminal: stdin and stdout are TTYs (DUN_ASSUME_TTY=1 says so for tests). */
 function terminalAttached(): boolean {
+	// oxlint-disable-next-line typescript/no-unnecessary-boolean-literal-compare -- isTTY is undefined, not false, when the stream is not a terminal.
 	return process.env.DUN_ASSUME_TTY === "1" || (process.stdin.isTTY === true && process.stdout.isTTY === true);
 }
 
@@ -649,7 +650,7 @@ async function executePlan(state: SharedRunState, flags: GlobalFlags, main: bool
 	let mux: OutputMultiplexer | undefined;
 	if (profile === "piped") {
 		const logOrder =
-			flags.logOrder === "auto" ? (process.stdout.isTTY === true ? "stream" : "grouped") : flags.logOrder;
+			flags.logOrder === "auto" ? (process.stdout.isTTY ? "stream" : "grouped") : flags.logOrder;
 		// Under --json all task output moves to stderr; stdout carries the report.
 		mux = new OutputMultiplexer(logOrder, flags.outputLogs, order, flags.json ? process.stderr : process.stdout, {
 			...(flags.ci

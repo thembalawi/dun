@@ -18,6 +18,7 @@ export function edgeActive(edge: DepEdge, env: Record<string, string | undefined
 		const value = env[edge.condition];
 		return value !== undefined && !FALSY_CONDITION_VALUES.has(value.toLowerCase());
 	}
+	// oxlint-disable-next-line typescript/no-unnecessary-boolean-literal-compare -- a do.ts in plain JavaScript can return any value.
 	return edge.condition(env) === true;
 }
 

@@ -132,7 +132,7 @@ export function optional<const N extends string>(
 export function from<const N extends string, T>(name: N, _task: T): DepRef<N, OutputOf<T>> {
 	return {
 		task: name,
-	} as DepRef<N, OutputOf<T>>;
+	};
 }
 
 /**

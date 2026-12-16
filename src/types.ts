@@ -163,7 +163,7 @@ export interface DepRef<Name extends string = string, Out = unknown> {
 	readonly "~out"?: Out;
 }
 
-export type DepEntry<Name extends string = string> = Name | DepRef<Name, unknown>;
+export type DepEntry<Name extends string = string> = Name | DepRef<Name>;
 
 /**
  * Dep names that are never checked at compile time: `^build` (the task in
@@ -241,6 +241,7 @@ export interface ExecOptions {
 	/** The child's whole environment; replaces the task env. Default: the task env. */
 	env?: Record<string, string>;
 	/** What the child reads. A string, bytes or Blob is written to it. Default "ignore". */
+	// oxlint-disable-next-line typescript/no-redundant-type-constituents -- the literals name the special values in the declarations.
 	stdin?: "inherit" | "ignore" | string | Uint8Array | Blob;
 	/** "pipe" captures stdout and stderr into the result; "inherit" streams both. Default "inherit". */
 	stdout?: "inherit" | "pipe";
@@ -309,6 +310,7 @@ export interface RemoteResult {
 }
 
 /** What a remote command reads: bytes written to it, or the task's own stdin. */
+// oxlint-disable-next-line typescript/no-redundant-type-constituents -- the literals name the special values in the declarations.
 export type RemoteInput = string | Uint8Array | Blob | "inherit";
 
 /**

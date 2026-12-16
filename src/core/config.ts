@@ -161,7 +161,7 @@ function toStringArray(value: unknown, task: string, field: string): readonly st
 		return [];
 	}
 	if (Array.isArray(value) && value.every((v) => typeof v === "string")) {
-		return value as string[];
+		return value;
 	}
 	throw new DunError("config-invalid", `Task "${task}": "${field}" must be an array of strings.`);
 }
@@ -385,7 +385,7 @@ function toProtect(value: unknown, task: string): readonly string[] {
 		];
 	}
 	if (Array.isArray(value) && value.every((v) => typeof v === "string")) {
-		return value as string[];
+		return value;
 	}
 	throw new DunError("config-invalid", `Task "${task}": "protect" must be true, a mode, or a list of modes.`);
 }
@@ -432,7 +432,7 @@ export function normalizeEntry(name: string, raw: unknown, ctx: FileTaskContext)
 		command !== undefined
 			? {}
 			: typeof raw === "object" && raw !== null && !Array.isArray(raw)
-				? (raw as RawEntry)
+				? raw
 				: invalidEntry(name);
 	if (command === undefined) {
 		for (const key of Object.keys(entry)) {
@@ -472,7 +472,7 @@ export function normalizeEntry(name: string, raw: unknown, ctx: FileTaskContext)
 		cwd: isAbsolute(cwd) ? cwd : resolve(ctx.baseDir, cwd),
 		run:
 			typeof entry.run === "function"
-				? (entry.run as (ctx: TaskCtx<unknown, unknown, Readonly<Record<string, unknown>>>) => unknown)
+				? (entry.run as (ctx: TaskCtx<unknown, unknown>) => unknown)
 				: undefined,
 		command: runCommand,
 		script: undefined,

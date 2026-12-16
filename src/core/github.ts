@@ -79,7 +79,7 @@ const BIOME = /^(?<file>[^\s:]+\.[a-z]+):(?<line>\d+):(?<col>\d+) (?<rule>[\w/]+
 // bun test: (fail) suite > name [12.00ms]
 const BUN_FAIL = /^\(fail\) (?<name>.+?)(?: \[[\d.]+m?s\])?$/;
 
-// biome-ignore lint/suspicious/noControlCharactersInRegex: strip ANSI color codes
+// oxlint-disable-next-line no-control-regex -- strips ANSI color codes.
 const ANSI = /\x1b\[[0-9;]*m/g;
 
 /** File-level annotations recognized in a failed task's output (tsc, biome, bun test). */

@@ -12,9 +12,7 @@ describe("zsh completion script", () => {
 			"zsh",
 		]);
 		expect(result.exitCode).toBe(0);
-		// biome-ignore lint/suspicious/noTemplateCurlyInString: asserting literal zsh syntax
 		expect(result.stdout).toContain("${line%%$'\\t'*}");
-		// biome-ignore lint/suspicious/noTemplateCurlyInString: asserting literal zsh syntax
 		expect(result.stdout).toContain("${line#*$'\\t'}");
 	});
 

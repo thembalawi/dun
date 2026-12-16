@@ -72,7 +72,7 @@ export function taskEnv(env: Readonly<Record<string, string | undefined>>, cwd: 
 
 type SpawnInput = "inherit" | "ignore" | Blob;
 
-function stdinFor(input: string | Uint8Array | Blob | "inherit" | "ignore"): SpawnInput {
+function stdinFor(input: string | Uint8Array | Blob): SpawnInput {
 	if (input === "inherit" || input === "ignore" || input instanceof Blob) {
 		return input;
 	}

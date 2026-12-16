@@ -52,8 +52,8 @@ function startWatch(dir: string, args: string[], env?: Record<string, string>): 
 			out += new TextDecoder().decode(chunk);
 		}
 	};
-	void collect(proc.stdout as ReadableStream<Uint8Array>);
-	void collect(proc.stderr as ReadableStream<Uint8Array>);
+	void collect(proc.stdout);
+	void collect(proc.stderr);
 	return {
 		proc,
 		output: () => out,

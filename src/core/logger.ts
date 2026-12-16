@@ -29,6 +29,7 @@ export function resolveColor(mode: ColorMode): boolean {
 	if (env.TERM === "dumb") {
 		return false;
 	}
+	// oxlint-disable-next-line typescript/no-unnecessary-boolean-literal-compare -- isTTY is undefined, not false, when the stream is not a terminal.
 	return process.stdout.isTTY === true;
 }
 

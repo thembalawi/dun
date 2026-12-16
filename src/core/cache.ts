@@ -353,7 +353,7 @@ function scriptText(task: Task): string[] | null {
 					`pre${task.script}`,
 					task.script,
 					`post${task.script}`,
-				].map((name) => (typeof scripts?.[name] === "string" ? (scripts[name] as string) : ""));
+				].map((name) => (typeof scripts?.[name] === "string" ? scripts[name] : ""));
 			}
 		} catch {
 			// no readable package.json here; try the next
@@ -564,7 +564,7 @@ export async function diagnoseCache(
 					kind:
 						key === "depOutputs"
 							? "dep-outputs-changed"
-							: (`${key}-changed` as "args-changed" | "rest-changed" | "deps-changed"),
+							: `${key}-changed`,
 				});
 			}
 		}

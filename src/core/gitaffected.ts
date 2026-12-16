@@ -379,7 +379,7 @@ export function selectAffected(
 		}
 		// Tasks in a workspace-dependent package are affected wholesale.
 		const pkg = packageOf(task);
-		if (pkg !== undefined && affectedPackages.has(pkg) && changedPackages.has(pkg) === false) {
+		if (pkg !== undefined && affectedPackages.has(pkg) && !changedPackages.has(pkg)) {
 			affected.add(task.name);
 		}
 	}

@@ -83,7 +83,7 @@ export interface Task {
 	timeoutMs: number | undefined;
 	/** Absolute working directory (resolved against the do.ts directory). */
 	cwd: string;
-	run: ((ctx: TaskCtx<unknown, unknown, Readonly<Record<string, unknown>>>) => unknown) | undefined;
+	run: ((ctx: TaskCtx<unknown, unknown>) => unknown) | undefined;
 	/** Shell commands (one-line tasks), run in order; passthrough args go on the last. */
 	command: readonly string[] | undefined;
 	/** package.json script run with `bun run <script>` in `cwd`. */

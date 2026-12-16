@@ -2,6 +2,7 @@
  * Compile-time checks for `modes`, `help`, `env` as a key list and `ctx.exec`.
  * Gated by `tsc --noEmit`; every @ts-expect-error must actually error.
  */
+/* oxlint-disable no-unused-vars, no-unused-expressions, typescript/no-unnecessary-type-parameters -- type assertions: the helpers exist for their types, and each bare read is a @ts-expect-error case. */
 
 import { z } from "zod";
 import type { ExecResult } from "~/index";

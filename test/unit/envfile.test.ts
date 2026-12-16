@@ -53,7 +53,6 @@ describe("expandValue", () => {
 
 	test("dollar-var and dollar-brace-var", () => {
 		expect(expandValue("$APP at $HOME", lookup)).toBe("dun at /home/u");
-		// biome-ignore lint/suspicious/noTemplateCurlyInString: literal test input
 		expect(expandValue("${APP}-x", lookup)).toBe("dun-x");
 	});
 

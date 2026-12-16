@@ -80,6 +80,7 @@ export function confirmQuestion(task: Task, mode: string): string | undefined {
 
 /** Whether stdin can answer a question (DUN_ASSUME_TTY lets tests pipe answers). */
 function canAsk(): boolean {
+	// oxlint-disable-next-line typescript/no-unnecessary-boolean-literal-compare -- isTTY is undefined, not false, when the stream is not a terminal.
 	return process.stdin.isTTY === true || process.env.DUN_ASSUME_TTY === "1";
 }
 

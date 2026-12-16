@@ -84,7 +84,7 @@ export function recordingEnabled(env: Readonly<Record<string, string | undefined
 /** The agent running this process, if any (AI_AGENT is the cross-tool convention). */
 export function agentOf(env: Readonly<Record<string, string | undefined>>): string | undefined {
 	if (set(env.AI_AGENT)) {
-		return /^[A-Za-z][\w.-]*?(?=_\d|$)/.exec(env.AI_AGENT as string)?.[0] ?? (env.AI_AGENT as string);
+		return /^[A-Za-z][\w.-]*?(?=_\d|$)/.exec(env.AI_AGENT as string)?.[0] ?? env.AI_AGENT;
 	}
 	if (set(env.CLAUDECODE)) {
 		return "claude-code";

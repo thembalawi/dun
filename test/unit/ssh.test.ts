@@ -156,7 +156,7 @@ describe("host.$", () => {
 		process.stdout.write = ((chunk: string | Uint8Array) => {
 			written.push(String(chunk));
 			return true;
-		}) as typeof process.stdout.write;
+		});
 		let stdout = "";
 		try {
 			await using host = await ssh(ctx(), "deploy@example.com", {
@@ -176,7 +176,7 @@ describe("host.$", () => {
 		process.stdout.write = ((chunk: string | Uint8Array) => {
 			written.push(String(chunk));
 			return true;
-		}) as typeof process.stdout.write;
+		});
 		try {
 			await using host = await ssh(ctx(), "me@host", {
 				label: "box",
@@ -470,9 +470,9 @@ describe("upload", () => {
 
 describe("the task context", () => {
 	test("has no ssh: sessions come from dun/ssh", () => {
-		const check = (taskCtx: TaskCtx): void => {
+		const check = (taskCtx: TaskCtx): unknown => {
 			// @ts-expect-error ssh moved off the context into dun/ssh
-			void taskCtx.ssh;
+			return taskCtx.ssh;
 		};
 		expect(typeof check).toBe("function");
 	});

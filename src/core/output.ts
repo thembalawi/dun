@@ -19,8 +19,8 @@ export type OutputLogs = "full" | "errors-only" | "none";
 const MAX_BUFFERED_LINES = 10_000;
 
 export interface TaskSink {
-	stdout(chunk: Uint8Array): void;
-	stderr(chunk: Uint8Array): void;
+	stdout: (chunk: Uint8Array) => void;
+	stderr: (chunk: Uint8Array) => void;
 	/** Flush buffered output (grouped mode). ok=false always flushes. */
 	finish(ok: boolean): void;
 }

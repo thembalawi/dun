@@ -17,7 +17,7 @@ export function levenshtein(a: string, b: string): number {
 		},
 		(_, i) => i,
 	);
-	let curr = new Array<number>(n + 1).fill(0);
+	let curr = Array.from({ length: n + 1 }, () => 0);
 	for (let i = 1; i <= m; i++) {
 		curr[0] = i;
 		for (let j = 1; j <= n; j++) {

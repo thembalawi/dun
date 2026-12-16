@@ -2,6 +2,7 @@
  * Compile-time assertions for conditional/optional deps and typed data
  * outputs (ctx.deps / from()). Gated by `tsc --noEmit`.
  */
+/* oxlint-disable no-unused-vars, no-unused-expressions, typescript/no-unnecessary-type-parameters -- type assertions: the helpers exist for their types, and each bare read is a @ts-expect-error case. */
 
 import { defineTasks, from, optional, task } from "~/index";
 

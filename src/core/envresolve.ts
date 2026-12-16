@@ -32,7 +32,6 @@ import { basename, join, relative } from "node:path";
 import { type EnvFileEntry, expandValue, parseEnvFile } from "~/core/envfile";
 import { DunError } from "~/core/errors";
 import type { Task } from "~/core/model";
-import type { StandardSchemaV1 } from "~/types";
 
 export interface ResolvedKey {
 	value: string;
@@ -490,7 +489,7 @@ export async function validateTaskEnv(
 			issues: [],
 		};
 	}
-	const result = await (schema as StandardSchemaV1)["~standard"].validate(env);
+	const result = await schema["~standard"].validate(env);
 	if (result.issues === undefined) {
 		return {
 			value: result.value,

@@ -133,6 +133,7 @@ export interface ComposeContext {
 
 export interface RunComposeOptions {
 	/** What compose reads: the task's stdin (default), nothing, or bytes written to it. */
+	// oxlint-disable-next-line typescript/no-redundant-type-constituents -- the literals name the special values in the declarations.
 	stdin?: "inherit" | "ignore" | string | Uint8Array | Blob;
 	/** Use this mode's `files` and `envFile` instead of `ctx.mode`. */
 	mode?: string;

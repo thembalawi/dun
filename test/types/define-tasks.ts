@@ -2,6 +2,7 @@
  * M0 type spike — compile-time assertions for defineTasks/task.
  * Gated by `tsc --noEmit`; every @ts-expect-error must actually error.
  */
+/* oxlint-disable no-unused-vars, no-unused-expressions, typescript/no-unnecessary-type-parameters -- type assertions: the helpers exist for their types, and each bare read is a @ts-expect-error case. */
 
 import { z } from "zod";
 import { defineTasks, task } from "~/index";

@@ -166,7 +166,7 @@ function startFsWatcher(targets: readonly WatchTarget[], onBatch: (paths: Set<st
 				},
 				(_event, filename) => {
 					// A null filename means "something changed" — flag the root itself.
-					const abs = filename === null ? target.root : join(target.root, filename.toString());
+					const abs = filename === null ? target.root : join(target.root, filename);
 					if (ignored(abs)) {
 						return;
 					}

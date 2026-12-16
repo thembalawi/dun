@@ -150,7 +150,7 @@ export default defineTasks(
 						once: true,
 					});
 				});
-				server.stop(true);
+				await server.stop(true);
 				console.log("SERVER DOWN");
 			},
 		},

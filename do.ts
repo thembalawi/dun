@@ -10,12 +10,12 @@ export default defineTasks({
 	},
 	lint: {
 		group: "Verify",
-		desc: "Biome lint + format check",
+		desc: "Oxlint and Oxfmt check",
 		readonly: true,
 	},
 	fix: {
 		group: "Verify",
-		desc: "Apply Biome fixes and formatting",
+		desc: "Apply Oxlint fixes and Oxfmt formatting",
 	},
 	test: {
 		group: "Verify",

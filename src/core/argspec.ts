@@ -72,7 +72,7 @@ function jsonTypes(js: Record<string, unknown>): string[] {
 function jsonChoices(js: Record<string, unknown>): string[] | undefined {
 	const values = Array.isArray(js.enum) ? js.enum : undefined;
 	if (values !== undefined && values.length > 0 && values.every((v) => typeof v === "string")) {
-		return values as string[];
+		return values;
 	}
 	for (const key of [
 		"anyOf",
@@ -82,7 +82,7 @@ function jsonChoices(js: Record<string, unknown>): string[] | undefined {
 		if (Array.isArray(list) && list.length > 0) {
 			const consts = list.map((item) => (item as Record<string, unknown> | null)?.const);
 			if (consts.every((v) => typeof v === "string")) {
-				return consts as string[];
+				return consts;
 			}
 		}
 	}
@@ -319,7 +319,7 @@ function rawTaskArgs(task: Task, argv: readonly string[]): Record<string, unknow
 			args: [
 				...argv,
 			],
-			options: options as NonNullable<Parameters<typeof parseArgs>[0]>["options"],
+			options,
 			strict: true,
 			allowPositionals: task.positional.length > 0,
 		}));
