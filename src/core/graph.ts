@@ -3,11 +3,7 @@
 import { DunError } from "~/core/errors";
 import { type DepEdge, predecessors, type Task } from "~/core/model";
 
-const FALSY_CONDITION_VALUES = new Set([
-	"",
-	"0",
-	"false",
-]);
+const FALSY_CONDITION_VALUES = new Set(["", "0", "false"]);
 
 /** Whether a dependency edge is active under the resolved env. May throw (predicates). */
 export function edgeActive(edge: DepEdge, env: Record<string, string | undefined>): boolean {
@@ -43,13 +39,13 @@ export function applyConditions(
 				return edgeActive(edge, env);
 			} catch (error) {
 				const message = error instanceof Error ? error.message : String(error);
-				throw new DunError("config-invalid", `Task "${name}": condition on dep "${edge.task}" threw: ${message}`);
+				throw new DunError(
+					"config-invalid",
+					`Task "${name}": condition on dep "${edge.task}" threw: ${message}`,
+				);
 			}
 		});
-		out.set(name, {
-			...task,
-			deps: active.map((edge) => edge.task),
-		});
+		out.set(name, { ...task, deps: active.map((edge) => edge.task) });
 	}
 	return out;
 }
@@ -66,13 +62,8 @@ export function assertAcyclic(tasks: ReadonlyMap<string, Task>): void {
 		}
 		if (s === "visiting") {
 			const start = stack.indexOf(name);
-			const cycle = [
-				...stack.slice(start),
-				name,
-			];
-			throw new DunError("cycle", `Dependency cycle: ${cycle.join(" -> ")}`, {
-				cycle,
-			});
+			const cycle = [...stack.slice(start), name];
+			throw new DunError("cycle", `Dependency cycle: ${cycle.join(" -> ")}`, { cycle });
 		}
 		state.set(name, "visiting");
 		stack.push(name);
@@ -92,7 +83,10 @@ export function assertAcyclic(tasks: ReadonlyMap<string, Task>): void {
 }
 
 /** The transitive dependency closure of the requested tasks (requested included). */
-export function subgraphFor(tasks: ReadonlyMap<string, Task>, requested: readonly string[]): Set<string> {
+export function subgraphFor(
+	tasks: ReadonlyMap<string, Task>,
+	requested: readonly string[],
+): Set<string> {
 	const result = new Set<string>();
 	const visit = (name: string): void => {
 		if (result.has(name)) {
@@ -166,7 +160,9 @@ export function trimSteps(task: Task, from: string | undefined, until: string | 
 	}
 	const prefix = task.name.includes("#") ? task.name.slice(0, task.name.indexOf("#") + 1) : "";
 	const indexOf = (step: string, flag: string): number => {
-		const at = task.steps.findIndex((s) => s === step || s === `${prefix}${step}` || s.endsWith(`:${step}`));
+		const at = task.steps.findIndex(
+			(s) => s === step || s === `${prefix}${step}` || s.endsWith(`:${step}`),
+		);
 		if (at === -1) {
 			throw new DunError(
 				"usage",
@@ -178,7 +174,10 @@ export function trimSteps(task: Task, from: string | undefined, until: string | 
 	const start = from === undefined ? 0 : indexOf(from, "--from");
 	const end = until === undefined ? task.steps.length - 1 : indexOf(until, "--until");
 	if (start > end) {
-		throw new DunError("usage", `--from "${from}" comes after --until "${until}" in "${task.name}".`);
+		throw new DunError(
+			"usage",
+			`--from "${from}" comes after --until "${until}" in "${task.name}".`,
+		);
 	}
 	const kept = new Set(task.steps.slice(start, end + 1));
 	const dropped = new Set(task.steps.filter((step) => !kept.has(step)));
@@ -187,7 +186,9 @@ export function trimSteps(task: Task, from: string | undefined, until: string | 
 		...task,
 		steps: task.steps.filter((step) => kept.has(step)),
 		depEdges,
-		deps: task.deps.filter((dep) => !dropped.has(dep) || depEdges.some((edge) => edge.task === dep)),
+		deps: task.deps.filter(
+			(dep) => !dropped.has(dep) || depEdges.some((edge) => edge.task === dep),
+		),
 	};
 }
 
@@ -197,7 +198,10 @@ export function trimSteps(task: Task, from: string | undefined, until: string | 
  * the task's own deps). Shared tasks still run once, as early as needed.
  * Returns the plan's task map (copies for every task that gained edges).
  */
-export function applySteps(tasks: ReadonlyMap<string, Task>, subset: ReadonlySet<string>): Map<string, Task> {
+export function applySteps(
+	tasks: ReadonlyMap<string, Task>,
+	subset: ReadonlySet<string>,
+): Map<string, Task> {
 	const after = new Map<string, Set<string>>();
 	const closure = (name: string): Set<string> => {
 		const out = new Set<string>();
@@ -218,20 +222,18 @@ export function applySteps(tasks: ReadonlyMap<string, Task>, subset: ReadonlySet
 		if (task === undefined || task.steps.length === 0) {
 			continue;
 		}
-		const declared = task.depEdges.filter((edge) => edge.step !== true && task.deps.includes(edge.task));
+		const declared = task.depEdges.filter(
+			(edge) => edge.step !== true && task.deps.includes(edge.task),
+		);
 		const seen = new Set<string>();
 		for (const edge of declared) {
 			for (const n of closure(edge.task)) {
 				seen.add(n);
 			}
 		}
-		let barrier = [
-			...new Set(declared.map((edge) => edge.task)),
-		];
+		let barrier = [...new Set(declared.map((edge) => edge.task))];
 		for (const step of task.steps) {
-			const fresh = [
-				...closure(step),
-			].filter((n) => !seen.has(n));
+			const fresh = [...closure(step)].filter((n) => !seen.has(n));
 			const freshSet = new Set(fresh);
 			for (const n of fresh) {
 				const t = tasks.get(n) as Task;
@@ -250,20 +252,13 @@ export function applySteps(tasks: ReadonlyMap<string, Task>, subset: ReadonlySet
 				}
 				seen.add(n);
 			}
-			barrier = [
-				step,
-			];
+			barrier = [step];
 		}
 	}
 	const out = new Map(tasks);
 	for (const [name, set] of after) {
 		const task = out.get(name) as Task;
-		out.set(name, {
-			...task,
-			after: [
-				...set,
-			].filter((dep) => !task.deps.includes(dep)),
-		});
+		out.set(name, { ...task, after: [...set].filter((dep) => !task.deps.includes(dep)) });
 	}
 	return out;
 }

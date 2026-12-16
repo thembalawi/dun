@@ -9,6 +9,7 @@
 
 import { afterAll, describe, expect, test } from "bun:test";
 import { rmSync } from "node:fs";
+
 import { expectExit, runCli, tempProject } from "./helpers";
 
 const dir = tempProject("env-preload", {
@@ -36,140 +37,57 @@ export default defineTasks(
 });
 
 afterAll(() => {
-	rmSync(dir, {
-		recursive: true,
-		force: true,
-	});
+	rmSync(dir, { recursive: true, force: true });
 });
 
 /** The spawned runner must not inherit a FOO from the test's own environment. */
-const CLEAN = {
-	FOO: undefined,
-	BASE: undefined,
-	DERIVED: undefined,
-} as unknown as Record<string, string>;
+const CLEAN = { FOO: undefined, BASE: undefined, DERIVED: undefined } as unknown as Record<
+	string,
+	string
+>;
 
 describe("env preloaded by Bun", () => {
 	test("--mode prod gives a function task the .env.prod value of a key both files define", async () => {
-		const r = await runCli(
-			dir,
-			[
-				"--mode",
-				"prod",
-				"fn",
-			],
-			CLEAN,
-		);
+		const r = await runCli(dir, ["--mode", "prod", "fn"], CLEAN);
 		expect(r.stderr).not.toContain("error");
 		expect(r.stdout).toContain("fn FOO=prod BASE=base DERIVED=prod-only");
 	});
 
 	test("--mode prod gives a command task the .env.prod value", async () => {
-		const r = await runCli(
-			dir,
-			[
-				"--mode",
-				"prod",
-				"cmd",
-			],
-			CLEAN,
-		);
+		const r = await runCli(dir, ["--mode", "prod", "cmd"], CLEAN);
 		expect(r.stdout).toContain("cmd FOO=prod DERIVED=prod-only");
 	});
 
 	test("the piped profile sees the same values", async () => {
-		const r = await runCli(
-			dir,
-			[
-				"--isolate",
-				"--mode",
-				"prod",
-				"fn",
-				"cmd",
-			],
-			CLEAN,
-		);
+		const r = await runCli(dir, ["--isolate", "--mode", "prod", "fn", "cmd"], CLEAN);
 		expect(r.stdout).toContain("fn FOO=prod BASE=base DERIVED=prod-only");
 		expect(r.stdout).toContain("cmd FOO=prod DERIVED=prod-only");
 	});
 
 	for (const [profile, extra] of [
-		[
-			"piped",
-			{},
-		],
-		[
-			"foreground",
-			{
-				DUN_ASSUME_TTY: "1",
-			},
-		],
+		["piped", {}],
+		["foreground", { DUN_ASSUME_TTY: "1" }],
 	] as const) {
 		test(`--mode prod: process.env inside a function task holds the .env.prod value (${profile})`, async () => {
-			const r = await runCli(
-				dir,
-				[
-					"--mode",
-					"prod",
-					"penv",
-				],
-				{
-					...CLEAN,
-					...extra,
-				},
-			);
+			const r = await runCli(dir, ["--mode", "prod", "penv"], { ...CLEAN, ...extra });
 			expect(r.exitCode).toBe(0);
 			expect(r.stdout).toContain("penv FOO=prod DERIVED=prod-only");
 		});
 	}
 
 	test("the default mode still reads .env", async () => {
-		const r = await runCli(
-			dir,
-			[
-				"fn",
-			],
-			CLEAN,
-		);
+		const r = await runCli(dir, ["fn"], CLEAN);
 		expect(r.stdout).toContain("fn FOO=dev BASE=base DERIVED=base-dev");
 	});
 
 	test("a variable exported by the shell still wins over every file", async () => {
-		const r = await runCli(
-			dir,
-			[
-				"--mode",
-				"prod",
-				"fn",
-			],
-			{
-				...CLEAN,
-				FOO: "shell",
-			},
-		);
+		const r = await runCli(dir, ["--mode", "prod", "fn"], { ...CLEAN, FOO: "shell" });
 		expect(r.stdout).toContain("fn FOO=shell");
 	});
 
 	test("--print-env names .env.prod as the source", async () => {
-		const r = await runCli(
-			dir,
-			[
-				"--json",
-				"--mode",
-				"prod",
-				"--print-env",
-				"fn",
-			],
-			CLEAN,
-		);
-		const report = JSON.parse(r.stdout) as {
-			env: Record<
-				string,
-				{
-					source: string;
-				}
-			>;
-		};
+		const r = await runCli(dir, ["--json", "--mode", "prod", "--print-env", "fn"], CLEAN);
+		const report = JSON.parse(r.stdout) as { env: Record<string, { source: string }> };
 		expect(report.env.FOO?.source).toBe(".env.prod");
 		expect(report.env.DERIVED?.source).toBe(".env.prod");
 	});
@@ -198,37 +116,15 @@ export default defineTasks(
 	});
 
 	afterAll(() => {
-		rmSync(scoped, {
-			recursive: true,
-			force: true,
-		});
+		rmSync(scoped, { recursive: true, force: true });
 	});
 
 	for (const [profile, extra] of [
-		[
-			"piped",
-			{},
-		],
-		[
-			"foreground",
-			{
-				DUN_ASSUME_TTY: "1",
-			},
-		],
+		["piped", {}],
+		["foreground", { DUN_ASSUME_TTY: "1" }],
 	] as const) {
 		test(`--mode prod: module scope never sees the .env value (${profile})`, async () => {
-			const r = await runCli(
-				scoped,
-				[
-					"--mode",
-					"prod",
-					"fn",
-				],
-				{
-					...CLEAN,
-					...extra,
-				},
-			);
+			const r = await runCli(scoped, ["--mode", "prod", "fn"], { ...CLEAN, ...extra });
 			expectExit(r, 0);
 			expect(r.stderr).not.toContain("FOO=dev");
 			expect(r.stderr).toContain("module runner FOO=undefined");

@@ -7,6 +7,7 @@
 
 import { afterAll, describe, expect, test } from "bun:test";
 import { rmSync } from "node:fs";
+
 import { CLI, cliEnv, expectExit, tempProject } from "./helpers";
 
 const RED = "\x1b[31m";
@@ -35,46 +36,27 @@ export default defineTasks({
 });
 
 afterAll(() => {
-	rmSync(dir, {
-		recursive: true,
-		force: true,
-	});
+	rmSync(dir, { recursive: true, force: true });
 });
 
 /** Run the CLI with FORCE_COLOR=1 and no NO_COLOR (runCli forces --color=never). */
-async function forced(args: string[]): Promise<{
-	exitCode: number;
-	stdout: string;
-	stderr: string;
-}> {
-	const env: Record<string, string | undefined> = {
-		...cliEnv(),
-		FORCE_COLOR: "1",
-	};
+async function forced(
+	args: string[],
+): Promise<{ exitCode: number; stdout: string; stderr: string }> {
+	const env: Record<string, string | undefined> = { ...cliEnv(), FORCE_COLOR: "1" };
 	delete env.NO_COLOR;
-	const proc = Bun.spawn(
-		[
-			process.execPath,
-			CLI,
-			...args,
-		],
-		{
-			cwd: dir,
-			env,
-			stdout: "pipe",
-			stderr: "pipe",
-		},
-	);
+	const proc = Bun.spawn([process.execPath, CLI, ...args], {
+		cwd: dir,
+		env,
+		stdout: "pipe",
+		stderr: "pipe",
+	});
 	const [stdout, stderr, exitCode] = await Promise.all([
 		new Response(proc.stdout).text(),
 		new Response(proc.stderr).text(),
 		proc.exited,
 	]);
-	return {
-		exitCode,
-		stdout,
-		stderr,
-	};
+	return { exitCode, stdout, stderr };
 }
 
 function linesWith(text: string, needle: string): string[] {
@@ -83,25 +65,15 @@ function linesWith(text: string, needle: string): string[] {
 
 describe("FORCE_COLOR=1", () => {
 	test("--json errors are one parseable line without escape codes", async () => {
-		const r = await forced([
-			"--json",
-			"nosuchtask",
-		]);
+		const r = await forced(["--json", "nosuchtask"]);
 		expectExit(r, 2);
 		expect(r.stderr).not.toContain(ESC);
-		const parsed = JSON.parse(r.stderr.trim()) as {
-			error: {
-				code: string;
-			};
-		};
+		const parsed = JSON.parse(r.stderr.trim()) as { error: { code: string } };
 		expect(parsed.error.code).toBe("unknown-task");
 	});
 
 	test("--color=never prints no colour at all", async () => {
-		const r = await forced([
-			"--color=never",
-			"say",
-		]);
+		const r = await forced(["--color=never", "say"]);
 		expectExit(r, 0);
 		expect(r.stdout + r.stderr).toContain("[say] plain info");
 		expect(r.stderr).toContain("✓ say");
@@ -109,26 +81,19 @@ describe("FORCE_COLOR=1", () => {
 	});
 
 	test("ctx.log.info and status lines are not red", async () => {
-		const r = await forced([
-			"say",
-		]);
+		const r = await forced(["say"]);
 		expectExit(r, 0);
 		const info = linesWith(r.stdout + r.stderr, "plain info");
 		const status = linesWith(r.stderr, "say");
 		expect(info.length).toBeGreaterThan(0);
 		expect(status.length).toBeGreaterThan(0);
-		for (const line of [
-			...info,
-			...status,
-		]) {
+		for (const line of [...info, ...status]) {
 			expect(line).not.toContain(RED);
 		}
 	});
 
 	test("a nested dun's lines are not red", async () => {
-		const r = await forced([
-			"nested",
-		]);
+		const r = await forced(["nested"]);
 		expectExit(r, 0);
 		const lines = linesWith(r.stdout + r.stderr, "say");
 		expect(lines.some((line) => line.includes("plain info"))).toBe(true);

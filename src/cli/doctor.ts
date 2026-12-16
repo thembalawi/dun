@@ -16,11 +16,7 @@ export async function doctorCommand(flags: GlobalFlags): Promise<number> {
 	const mode = resolveMode(project, flags.mode);
 	const { envFor } = prepareEnv(project, mode);
 
-	const report: {
-		task: string;
-		hint: string | undefined;
-		checks: CheckResult[];
-	}[] = [];
+	const report: { task: string; hint: string | undefined; checks: CheckResult[] }[] = [];
 	for (const task of project.tasks.values()) {
 		if (task.requires === undefined) {
 			continue;
@@ -33,18 +29,10 @@ export async function doctorCommand(flags: GlobalFlags): Promise<number> {
 	}
 	const hooks =
 		project.hooks.size > 0
-			? await installedHooks(project.rootDir, [
-					...project.hooks.keys(),
-				])
+			? await installedHooks(project.rootDir, [...project.hooks.keys()])
 			: undefined;
 	const missingHooks =
-		hooks === undefined
-			? []
-			: [
-					...hooks,
-				]
-					.filter(([, ok]) => !ok)
-					.map(([name]) => name);
+		hooks === undefined ? [] : [...hooks].filter(([, ok]) => !ok).map(([name]) => name);
 	const failed = report.some((entry) => entry.checks.some((c) => !c.ok));
 
 	if (flags.json) {

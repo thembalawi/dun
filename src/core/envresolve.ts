@@ -29,6 +29,7 @@
 
 import { existsSync, readFileSync } from "node:fs";
 import { basename, join, relative } from "node:path";
+
 import { type EnvFileEntry, expandValue, parseEnvFile } from "~/core/envfile";
 import { DunError } from "~/core/errors";
 import type { Task } from "~/core/model";
@@ -69,10 +70,7 @@ interface StackFile {
 }
 
 export function cascadeFileNames(nodeEnv: string, skipLocal = nodeEnv === "test"): string[] {
-	const files = [
-		".env",
-		`.env.${nodeEnv}`,
-	];
+	const files = [".env", `.env.${nodeEnv}`];
 	if (!skipLocal) {
 		files.push(".env.local");
 	}
@@ -91,21 +89,13 @@ export function bunEnvFileNames(nodeEnv: string | undefined): string[] {
 }
 
 /** Read the files that exist, lowest precedence first. */
-function readStack(
-	files: readonly {
-		name: string;
-		path: string;
-	}[],
-): StackFile[] {
+function readStack(files: readonly { name: string; path: string }[]): StackFile[] {
 	const stack: StackFile[] = [];
 	for (const file of files) {
 		if (!existsSync(file.path)) {
 			continue;
 		}
-		stack.push({
-			...file,
-			entries: parseEnvFile(readFileSync(file.path, "utf8")),
-		});
+		stack.push({ ...file, entries: parseEnvFile(readFileSync(file.path, "utf8")) });
 	}
 	return stack;
 }
@@ -123,9 +113,7 @@ function readStack(
  * one.
  */
 export function loadLikeBun(
-	stack: readonly {
-		entries: ReadonlyMap<string, EnvFileEntry>;
-	}[],
+	stack: readonly { entries: ReadonlyMap<string, EnvFileEntry> }[],
 	processEnv: Readonly<Record<string, string | undefined>>,
 ): Map<string, string> {
 	const values = new Map<string, string>();
@@ -152,9 +140,7 @@ export function loadLikeBun(
  * empty, like an unset variable.
  */
 export function expandFinal(
-	stack: readonly {
-		entries: ReadonlyMap<string, EnvFileEntry>;
-	}[],
+	stack: readonly { entries: ReadonlyMap<string, EnvFileEntry> }[],
 	processEnv: Readonly<Record<string, string | undefined>>,
 ): Map<string, string> {
 	const raw = new Map<string, string>();
@@ -202,24 +188,13 @@ function resolveStack(
 		keys.set(
 			key,
 			fromProcess !== undefined && fromProcess !== value
-				? {
-						value: fromProcess,
-						source: "process",
-						overrides: sources,
-					}
-				: {
-						value,
-						source: fileSource,
-						overrides: sources.slice(0, -1),
-					},
+				? { value: fromProcess, source: "process", overrides: sources }
+				: { value, source: fileSource, overrides: sources.slice(0, -1) },
 		);
 		fileValues[key] = value;
 	}
 	return {
-		env: {
-			...fileValues,
-			...processEnv,
-		},
+		env: { ...fileValues, ...processEnv },
 		keys,
 		loadedFiles: stack.map((file) => file.name),
 		filePaths: stack.map((file) => file.path),
@@ -267,12 +242,7 @@ export function bunPreloadedKeys(
 
 /** The env files Bun loads from `launchDir` for this NODE_ENV, read. */
 function bunStack(launchDir: string, nodeEnv: string | undefined): StackFile[] {
-	return readStack(
-		bunEnvFileNames(nodeEnv).map((name) => ({
-			name,
-			path: join(launchDir, name),
-		})),
-	);
+	return readStack(bunEnvFileNames(nodeEnv).map((name) => ({ name, path: join(launchDir, name) })));
 }
 
 /** `bunPreloadedKeys` for one stack of Bun's env files. */
@@ -317,13 +287,8 @@ function preloadedFrom(
 			}
 			return keys;
 		}
-		const independent = [
-			...mismatched,
-		].filter(
-			(key) =>
-				![
-					...(refs.get(key) ?? []),
-				].some((name) => name !== key && mismatched.has(name)),
+		const independent = [...mismatched].filter(
+			(key) => ![...(refs.get(key) ?? [])].some((name) => name !== key && mismatched.has(name)),
 		);
 		for (const key of independent.length > 0 ? independent : mismatched) {
 			shell[key] = processEnv[key];
@@ -334,7 +299,9 @@ function preloadedFrom(
 /** Names a raw value refers to with `$NAME` or `${NAME}` (an escaped `\$` refers to nothing). */
 function referencedNames(text: string): string[] {
 	const names: string[] = [];
-	for (const match of text.matchAll(/\\\$|\$(?:\{([A-Za-z_][A-Za-z0-9_]*)\}|([A-Za-z_][A-Za-z0-9_]*))/g)) {
+	for (const match of text.matchAll(
+		/\\\$|\$(?:\{([A-Za-z_][A-Za-z0-9_]*)\}|([A-Za-z_][A-Za-z0-9_]*))/g,
+	)) {
 		const name = match[1] ?? match[2];
 		if (name !== undefined) {
 			names.push(name);
@@ -347,21 +314,13 @@ function referencedNames(text: string): string[] {
 export function withoutBunPreload(
 	processEnv: Readonly<Record<string, string | undefined>>,
 	launchDir: string,
-): {
-	env: Record<string, string | undefined>;
-	preloaded: string[];
-} {
+): { env: Record<string, string | undefined>; preloaded: string[] } {
 	const preloaded = bunPreloadedKeys(launchDir, processEnv);
-	const env: Record<string, string | undefined> = {
-		...processEnv,
-	};
+	const env: Record<string, string | undefined> = { ...processEnv };
 	for (const key of preloaded) {
 		delete env[key];
 	}
-	return {
-		env,
-		preloaded,
-	};
+	return { env, preloaded };
 }
 
 let preloadDropped = false;
@@ -413,25 +372,18 @@ export function resolveEnv(
  * relative to `rootDir`. The whole stack is resolved again, so every `$VAR`
  * sees the value the task finally gets, including one a task file sets.
  */
-export function layerEnvFiles(base: ResolvedEnv, files: readonly string[], mode: string, rootDir: string): ResolvedEnv {
+export function layerEnvFiles(
+	base: ResolvedEnv,
+	files: readonly string[],
+	mode: string,
+	rootDir: string,
+): ResolvedEnv {
 	if (files.length === 0) {
 		return base;
 	}
-	const paths = files.flatMap((file) =>
-		mode === ""
-			? [
-					file,
-				]
-			: [
-					file,
-					`${file}.${mode}`,
-				],
-	);
+	const paths = files.flatMap((file) => (mode === "" ? [file] : [file, `${file}.${mode}`]));
 	const stack = readStack([
-		...base.loadedFiles.map((name, i) => ({
-			name,
-			path: base.filePaths[i] as string,
-		})),
+		...base.loadedFiles.map((name, i) => ({ name, path: base.filePaths[i] as string })),
 		...paths.map((path) => ({
 			name: relative(rootDir, path).replaceAll("\\", "/") || basename(path),
 			path,
@@ -454,10 +406,7 @@ export interface EnvIssue {
 export async function validateTaskEnv(
 	task: Pick<Task, "name" | "env" | "envKeys">,
 	env: Record<string, string | undefined>,
-): Promise<{
-	value?: unknown;
-	issues: EnvIssue[];
-}> {
+): Promise<{ value?: unknown; issues: EnvIssue[] }> {
 	if (task.envKeys !== undefined) {
 		const value: Record<string, string> = {};
 		const issues: EnvIssue[] = [];
@@ -473,35 +422,26 @@ export async function validateTaskEnv(
 				value[key] = found;
 			}
 		}
-		return issues.length > 0
-			? {
-					issues,
-				}
-			: {
-					value,
-					issues,
-				};
+		return issues.length > 0 ? { issues } : { value, issues };
 	}
 	const schema = task.env;
 	if (!schema) {
-		return {
-			value: env,
-			issues: [],
-		};
+		return { value: env, issues: [] };
 	}
 	const result = await schema["~standard"].validate(env);
 	if (result.issues === undefined) {
-		return {
-			value: result.value,
-			issues: [],
-		};
+		return { value: result.value, issues: [] };
 	}
 	return {
 		issues: result.issues.map((issue) => ({
 			task: task.name,
 			path: (issue.path ?? [])
 				.map((segment) =>
-					String(typeof segment === "object" && segment !== null && "key" in segment ? segment.key : segment),
+					String(
+						typeof segment === "object" && segment !== null && "key" in segment
+							? segment.key
+							: segment,
+					),
 				)
 				.join("."),
 			message: issue.message,
@@ -528,7 +468,9 @@ export async function validateAll(
 		}
 	}
 	if (issues.length > 0) {
-		const lines = issues.map((i) => `  ${i.task}: ${i.path === "" ? "" : `${i.path} — `}${i.message}`);
+		const lines = issues.map(
+			(i) => `  ${i.task}: ${i.path === "" ? "" : `${i.path} — `}${i.message}`,
+		);
 		throw new DunError("env-invalid", `Environment validation failed:\n${lines.join("\n")}`, {
 			issues,
 		});

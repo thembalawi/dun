@@ -11,9 +11,7 @@ export default defineTasks({
 		},
 	},
 	"uses:flaky": {
-		deps: [
-			"svc:flaky",
-		],
+		deps: ["svc:flaky"],
 		run: async () => {
 			console.log("dependent ran while service alive");
 		},

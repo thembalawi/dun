@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { join } from "node:path";
+
 import { CLI, cliEnv, tempProject } from "./helpers";
 
 /**
@@ -19,25 +20,17 @@ export default defineTasks({ make: { run: () => ({ made: 1 }) } });
 		const result = new Promise<void>((done) => {
 			resolveResult = done;
 		});
-		const proc = Bun.spawn(
-			[
-				process.execPath,
-				"--no-env-file",
-				CLI,
-				"__worker",
-			],
-			{
-				cwd: dir,
-				env: cliEnv(),
-				stdout: "ignore",
-				stderr: "ignore",
-				serialization: "advanced",
-				ipc: (message: unknown) => {
-					messages.push(message);
-					resolveResult();
-				},
+		const proc = Bun.spawn([process.execPath, "--no-env-file", CLI, "__worker"], {
+			cwd: dir,
+			env: cliEnv(),
+			stdout: "ignore",
+			stderr: "ignore",
+			serialization: "advanced",
+			ipc: (message: unknown) => {
+				messages.push(message);
+				resolveResult();
 			},
-		);
+		});
 		try {
 			proc.send({
 				type: "run",
@@ -54,15 +47,7 @@ export default defineTasks({ make: { run: () => ({ made: 1 }) } });
 				mode: "",
 			});
 			await result;
-			expect(messages).toEqual([
-				{
-					type: "result",
-					ok: true,
-					output: {
-						made: 1,
-					},
-				},
-			]);
+			expect(messages).toEqual([{ type: "result", ok: true, output: { made: 1 } }]);
 
 			// No ack yet: the worker must still be alive.
 			const early = await Promise.race([
@@ -71,9 +56,7 @@ export default defineTasks({ make: { run: () => ({ made: 1 }) } });
 			]);
 			expect(early).toBe("alive");
 
-			proc.send({
-				type: "ack",
-			});
+			proc.send({ type: "ack" });
 			expect(await proc.exited).toBe(0);
 		} finally {
 			proc.kill();

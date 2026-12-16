@@ -126,10 +126,5 @@ export interface Project {
 
 /** Every predecessor the scheduler must wait for: data deps plus step ordering. */
 export function predecessors(task: Task): readonly string[] {
-	return task.after.length === 0
-		? task.deps
-		: [
-				...task.deps,
-				...task.after,
-			];
+	return task.after.length === 0 ? task.deps : [...task.deps, ...task.after];
 }

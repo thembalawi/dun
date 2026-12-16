@@ -6,75 +6,35 @@
 /* oxlint-disable no-unused-vars, no-unused-expressions, typescript/no-unnecessary-type-parameters -- type assertions: the helpers exist for their types, and each bare read is a @ts-expect-error case. */
 
 import { z } from "zod";
+
 import type { RawEnv, Shell } from "~/index";
 import { defineTasks, from, ns, task } from "~/index";
 
-type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false;
+type Equal<A, B> =
+	(<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false;
 declare function assertTrue<T extends true>(): void;
 
-const version = task({
-	run: () => ({
-		tag: "1.2.3",
-	}),
-});
+const version = task({ run: () => ({ tag: "1.2.3" }) });
 
 // --- 1. commands, inline typing, schema flags, modes ---------------------------
 const tasks = defineTasks(
 	{
 		fix: "bunx biome check --write",
-		syncpack: {
-			deps: [
-				"fix",
-			],
-			run: [
-				"bun run syncpack:fix",
-				"bun install",
-			],
-		},
-		tsc: {
-			desc: "Type-check",
-			run: "bun run tsc",
-		},
+		syncpack: { deps: ["fix"], run: ["bun run syncpack:fix", "bun install"] },
+		tsc: { desc: "Type-check", run: "bun run tsc" },
 		version,
 		deploy: {
-			deps: [
-				"tsc",
-				from("version", version),
-			],
-			env: z.object({
-				URL: z.url(),
-				RETRIES: z.coerce.number().default(3),
-			}),
+			deps: ["tsc", from("version", version)],
+			env: z.object({ URL: z.url(), RETRIES: z.coerce.number().default(3) }),
 			args: {
-				dry: {
-					type: "boolean",
-				},
-				name: {
-					type: "string",
-					required: true,
-				},
-				tag: {
-					type: "string",
-				},
-				pick: {
-					type: "string",
-					choices: [
-						"x",
-						"y",
-					],
-					default: "x",
-				},
-				source: z
-					.enum([
-						"a",
-						"b",
-					])
-					.default("a"),
+				dry: { type: "boolean" },
+				name: { type: "string", required: true },
+				tag: { type: "string" },
+				pick: { type: "string", choices: ["x", "y"], default: "x" },
+				source: z.enum(["a", "b"]).default("a"),
 				runs: z.coerce.number().int().min(1).default(1),
 			},
-			positional: [
-				"name",
-			],
+			positional: ["name"],
 			protect: "prod",
 			run: async ({ $, env, args, deps, mode, root }) => {
 				assertTrue<Equal<typeof $, Shell>>();
@@ -101,71 +61,28 @@ const tasks = defineTasks(
 				assertTrue<Equal<typeof args, Record<string, never>>>();
 			},
 		},
-		gate: {
-			steps: [
-				"fix",
-				"tsc",
-			],
-			finally: [
-				"plain",
-			],
-		},
+		gate: { steps: ["fix", "tsc"], finally: ["plain"] },
 		// @ts-expect-error — "fxi" is not a task name
-		gate2: {
-			steps: [
-				"fxi",
-			],
-		},
+		gate2: { steps: ["fxi"] },
 		// @ts-expect-error — "plian" is not a task name
-		cleanup: {
-			finally: [
-				"plian",
-			],
-		},
+		cleanup: { finally: ["plian"] },
 		broken: {
 			// @ts-expect-error — "tcs" is not a task name
-			deps: [
-				"tcs",
-			],
+			deps: ["tcs"],
 		},
-		workspace: {
-			deps: [
-				"^tsc",
-				"@acme/api#build",
-			],
-		},
+		workspace: { deps: ["^tsc", "@acme/api#build"] },
 		bogus: {
 			// @ts-expect-error — bogus property
 			bogus: true,
 		},
 		// @ts-expect-error — "staging" is not a declared mode
-		staging: {
-			protect: "staging",
-		},
+		staging: { protect: "staging" },
 	},
 	{
-		modes: [
-			"dev",
-			"prod",
-		],
-		members: {
-			tsc: {
-				deps: [
-					"^tsc",
-				],
-				inputs: [
-					"src/**",
-				],
-			},
-		},
+		modes: ["dev", "prod"],
+		members: { tsc: { deps: ["^tsc"], inputs: ["src/**"] } },
 		hooks: {
-			"pre-commit": {
-				steps: [
-					"fix",
-					"tsc",
-				],
-				restage: true,
-			},
+			"pre-commit": { steps: ["fix", "tsc"], restage: true },
 			"pre-push": "bun scripts/guard.ts",
 		},
 	},
@@ -191,17 +108,11 @@ assertTrue<
 
 // --- 2. hooks name-check their steps -------------------------------------------
 defineTasks(
-	{
-		fix: "x",
-	},
+	{ fix: "x" },
 	{
 		hooks: {
 			// @ts-expect-error — "fxi" is not a task name
-			"pre-commit": {
-				steps: [
-					"fxi",
-				],
-			},
+			"pre-commit": { steps: ["fxi"] },
 		},
 	},
 );
@@ -215,36 +126,20 @@ defineTasks({
 				"backup", // sibling
 				"stop", // top-level
 			],
-			args: {
-				force: {
-					type: "boolean",
-				},
-			},
+			args: { force: { type: "boolean" } },
 			run: ({ args }) => {
 				assertTrue<Equal<typeof args.force, boolean>>();
 			},
 		},
 		backup: "pg_dump",
 	}),
-	after: {
-		deps: [
-			"db:reset",
-		],
-	},
+	after: { deps: ["db:reset"] },
 	after2: {
 		// @ts-expect-error — "db:rest" is not a task name
-		deps: [
-			"db:rest",
-		],
+		deps: ["db:rest"],
 	},
 	// @ts-expect-error — "stpo" is not a task name (inside a namespace)
-	look: ns({
-		serve: {
-			deps: [
-				"stpo",
-			],
-		},
-	}),
+	look: ns({ serve: { deps: ["stpo"] } }),
 });
 
 // --- 4. no modes declared: mode is a plain string --------------------------------

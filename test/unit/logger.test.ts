@@ -1,17 +1,9 @@
 import { afterEach, describe, expect, test } from "bun:test";
+
 import { colorsEnabled, dim, prefixColor, red, resolveColor, setColorMode } from "~/core/logger";
 
-const ENV_KEYS = [
-	"FORCE_COLOR",
-	"NO_COLOR",
-	"TERM",
-] as const;
-const saved = new Map<string, string | undefined>(
-	ENV_KEYS.map((key) => [
-		key,
-		process.env[key],
-	]),
-);
+const ENV_KEYS = ["FORCE_COLOR", "NO_COLOR", "TERM"] as const;
+const saved = new Map<string, string | undefined>(ENV_KEYS.map((key) => [key, process.env[key]]));
 
 afterEach(() => {
 	for (const key of ENV_KEYS) {

@@ -20,47 +20,34 @@ import {
 	type ValueSource,
 } from "~/cli/registry";
 import { BIN, PKG_NAME } from "~/core/identity";
+
 import pkg from "../../package.json";
 
-const GROUPS: readonly (readonly [
-	Exclude<CommandGroup, "internal">,
-	string,
-])[] = [
-	[
-		"tasks",
-		"Tasks",
-	],
-	[
-		"background",
-		"Background runs",
-	],
-	[
-		"ci",
-		"CI / CD",
-	],
-	[
-		"more",
-		"More",
-	],
+const GROUPS: readonly (readonly [Exclude<CommandGroup, "internal">, string])[] = [
+	["tasks", "Tasks"],
+	["background", "Background runs"],
+	["ci", "CI / CD"],
+	["more", "More"],
 ];
 
 /** Environment variables a user may set or read: help and the reference leave internal and test seams out. */
-const PUBLIC_ENV: readonly EnvVarSpec["kind"][] = [
-	"read",
-	"set",
-];
+const PUBLIC_ENV: readonly EnvVarSpec["kind"][] = ["read", "set"];
 
 function visibleCommands(): CommandSpec[] {
 	return (COMMANDS as readonly CommandSpec[]).filter((command) => command.hidden !== true);
 }
 
 function publicEnv(): EnvVarSpec[] {
-	return (ENV_VARS as readonly EnvVarSpec[]).filter((variable) => PUBLIC_ENV.includes(variable.kind));
+	return (ENV_VARS as readonly EnvVarSpec[]).filter((variable) =>
+		PUBLIC_ENV.includes(variable.kind),
+	);
 }
 
 /** The flags a command declares itself (global flags excluded). */
 export function ownFlags(command: string): FlagSpec[] {
-	return (FLAGS as readonly FlagSpec[]).filter((flag) => flag.scope !== "global" && flag.scope.includes(command));
+	return (FLAGS as readonly FlagSpec[]).filter(
+		(flag) => flag.scope !== "global" && flag.scope.includes(command),
+	);
 }
 
 function globalFlags(): FlagSpec[] {
@@ -97,43 +84,26 @@ export function flagLabel(flag: FlagSpec): string {
 	return `${flag.short !== undefined ? `-${flag.short}, ` : "    "}--${flag.name}${valueUsage(flag)}`;
 }
 
-function table(
-	rows: readonly (readonly [
-		string,
-		string,
-	])[],
-): string[] {
+function table(rows: readonly (readonly [string, string])[]): string[] {
 	const width = Math.min(44, Math.max(0, ...rows.map(([left]) => left.length)));
 	return rows.map(([left, right]) =>
-		left.length > width ? `  ${left}\n  ${" ".repeat(width)}  ${right}` : `  ${left.padEnd(width)}  ${right}`,
+		left.length > width
+			? `  ${left}\n  ${" ".repeat(width)}  ${right}`
+			: `  ${left.padEnd(width)}  ${right}`,
 	);
 }
 
 /** One line per form of a command: its usage, or one per action (plus the bare form when it takes arguments). */
-function commandRows(command: CommandSpec): [
-	string,
-	string,
-][] {
+function commandRows(command: CommandSpec): [string, string][] {
 	if (command.actions.length === 0) {
-		return [
-			[
-				`${BIN} ${command.usage}`,
-				command.description,
-			],
-		];
+		return [[`${BIN} ${command.usage}`, command.description]];
 	}
-	const rows: [
-		string,
-		string,
-	][] = [];
+	const rows: [string, string][] = [];
 	if (command.args.length > 0) {
 		const own = ownFlags(command.name)
 			.map((flag) => ` [--${flag.name}${valueUsage(flag)}]`)
 			.join("");
-		rows.push([
-			`${BIN} ${command.name}${argsUsage(command.args)}${own}`,
-			command.description,
-		]);
+		rows.push([`${BIN} ${command.name}${argsUsage(command.args)}${own}`, command.description]);
 	}
 	for (const action of command.actions) {
 		rows.push([
@@ -144,19 +114,15 @@ function commandRows(command: CommandSpec): [
 	return rows;
 }
 
-function flagRows(flags: readonly FlagSpec[]): [
-	string,
-	string,
-][] {
-	return flags.map((flag) => [
-		flagLabel(flag),
-		flag.description,
-	]);
+function flagRows(flags: readonly FlagSpec[]): [string, string][] {
+	return flags.map((flag) => [flagLabel(flag), flag.description]);
 }
 
 /** "--mode, --yes, --from and --until". */
 function listNames(names: readonly string[]): string {
-	return names.length <= 1 ? (names[0] ?? "") : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`;
+	return names.length <= 1
+		? (names[0] ?? "")
+		: `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`;
 }
 
 /** `dun --help`. */
@@ -183,18 +149,10 @@ export function renderHelp(): string {
 	if (afterTask.length > 0) {
 		lines.push("", `${listNames(afterTask)} may also follow the task name.`);
 	}
-	const envRows = (
-		kind: EnvVarSpec["kind"],
-	): [
-		string,
-		string,
-	][] =>
+	const envRows = (kind: EnvVarSpec["kind"]): [string, string][] =>
 		publicEnv()
 			.filter((variable) => variable.kind === kind)
-			.map((variable) => [
-				variable.name,
-				variable.description,
-			]);
+			.map((variable) => [variable.name, variable.description]);
 	lines.push(
 		"",
 		"Environment",
@@ -209,10 +167,7 @@ export function renderHelp(): string {
 	return lines.join("\n");
 }
 
-function actionRows(actions: readonly ActionSpec[]): [
-	string,
-	string,
-][] {
+function actionRows(actions: readonly ActionSpec[]): [string, string][] {
 	return actions.map((action) => [
 		`${action.name}${argsUsage(action.args)}`,
 		`${action.description}${action.default === true ? " (default)" : ""}`,
@@ -297,11 +252,7 @@ export interface Reference {
 	version: string;
 	commands: ReferenceCommand[];
 	flags: ReferenceFlag[];
-	env: {
-		name: string;
-		kind: "read" | "set";
-		description: string;
-	}[];
+	env: { name: string; kind: "read" | "set"; description: string }[];
 }
 
 function referenceArg(arg: ArgSpec): ReferenceArg {

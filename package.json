@@ -2,20 +2,32 @@
 	"name": "@mbalawi/dun",
 	"version": "0.1.1",
 	"description": "A typed task runner for Bun. Tasks live in a do.ts.",
-	"type": "module",
+	"keywords": [
+		"bun",
+		"cli",
+		"make",
+		"monorepo",
+		"task-runner",
+		"typescript"
+	],
+	"homepage": "https://mbalawi.com/dun",
+	"bugs": {
+		"url": "https://github.com/thembalawi/dun/issues"
+	},
 	"license": "MIT",
 	"author": "mbalawi (https://mbalawi.com)",
 	"repository": {
 		"type": "git",
 		"url": "git+https://github.com/thembalawi/dun.git"
 	},
-	"bugs": {
-		"url": "https://github.com/thembalawi/dun/issues"
-	},
-	"homepage": "https://mbalawi.com/dun",
 	"bin": {
 		"dun": "dist/cli.js"
 	},
+	"files": [
+		"dist",
+		"skills"
+	],
+	"type": "module",
 	"exports": {
 		".": {
 			"types": "./dist/index.d.ts",
@@ -32,29 +44,6 @@
 		"./reference.json": "./dist/reference.json",
 		"./package.json": "./package.json"
 	},
-	"files": [
-		"dist",
-		"skills"
-	],
-	"engines": {
-		"bun": ">=1.4.0"
-	},
-	"peerDependencies": {
-		"@types/bun": ">=1.4.0"
-	},
-	"peerDependenciesMeta": {
-		"@types/bun": {
-			"optional": true
-		}
-	},
-	"keywords": [
-		"bun",
-		"task-runner",
-		"make",
-		"typescript",
-		"monorepo",
-		"cli"
-	],
 	"scripts": {
 		"dun": "bun src/cli.ts",
 		"test": "bun test --parallel",
@@ -72,5 +61,16 @@
 		"oxlint-tsgolint": "7.0.2009",
 		"typescript": "6.0.3",
 		"zod": "4.4.3"
+	},
+	"peerDependencies": {
+		"@types/bun": ">=1.4.0"
+	},
+	"peerDependenciesMeta": {
+		"@types/bun": {
+			"optional": true
+		}
+	},
+	"engines": {
+		"bun": ">=1.4.0"
 	}
 }

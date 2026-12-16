@@ -10,17 +10,13 @@ const holdUntilAbort = (signal: AbortSignal): Promise<void> =>
 			resolve();
 			return;
 		}
-		signal.addEventListener("abort", () => resolve(), {
-			once: true,
-		});
+		signal.addEventListener("abort", () => resolve(), { once: true });
 	});
 
 export default defineTasks({
 	"svc:log": {
 		persistent: true,
-		ready: {
-			log: "SVC READY",
-		},
+		ready: { log: "SVC READY" },
 		run: async ({ signal }) => {
 			console.log("warming up");
 			await Bun.sleep(200);
@@ -29,63 +25,44 @@ export default defineTasks({
 		},
 	},
 	"uses:log": {
-		deps: [
-			"svc:log",
-		],
+		deps: ["svc:log"],
 		run: () => {
 			console.log("LOG DEPENDENT RAN");
 		},
 	},
 	"svc:never": {
 		persistent: true,
-		ready: {
-			log: "WILL NEVER PRINT",
-			timeoutMs: 600,
-		},
+		ready: { log: "WILL NEVER PRINT", timeoutMs: 600 },
 		run: async ({ signal }) => {
 			console.log("some other line");
 			await holdUntilAbort(signal);
 		},
 	},
 	"uses:never": {
-		deps: [
-			"svc:never",
-		],
+		deps: ["svc:never"],
 		run: () => {
 			console.log("NEVER DEPENDENT RAN");
 		},
 	},
 	"svc:port": {
 		persistent: true,
-		ready: {
-			port,
-		},
+		ready: { port },
 		run: async ({ signal }) => {
 			await Bun.sleep(150);
-			const server = Bun.listen({
-				hostname: "127.0.0.1",
-				port,
-				socket: {
-					data() {},
-				},
-			});
+			const server = Bun.listen({ hostname: "127.0.0.1", port, socket: { data() {} } });
 			await holdUntilAbort(signal);
 			server.stop(true);
 		},
 	},
 	"uses:port": {
-		deps: [
-			"svc:port",
-		],
+		deps: ["svc:port"],
 		run: () => {
 			console.log("PORT DEPENDENT RAN");
 		},
 	},
 	"svc:url": {
 		persistent: true,
-		ready: {
-			url,
-		},
+		ready: { url },
 		run: async ({ signal }) => {
 			await Bun.sleep(150);
 			const server = Bun.serve({
@@ -98,9 +75,7 @@ export default defineTasks({
 		},
 	},
 	"uses:url": {
-		deps: [
-			"svc:url",
-		],
+		deps: ["svc:url"],
 		run: () => {
 			console.log("URL DEPENDENT RAN");
 		},

@@ -9,8 +9,16 @@
  * it imports). A run or `ls` refreshes the cache when a source changed.
  */
 
-import { existsSync, readdirSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
+import {
+	existsSync,
+	readdirSync,
+	readFileSync,
+	renameSync,
+	statSync,
+	writeFileSync,
+} from "node:fs";
 import { dirname, join } from "node:path";
+
 import { SHELLS } from "~/cli/completion";
 import {
 	type ArgSpec,
@@ -106,37 +114,21 @@ function snapshotOf(project: Project): Snapshot {
 		version: CACHE_VERSION,
 		root: project.rootDir,
 		sources,
-		tasks: [
-			...project.tasks.values(),
-		]
+		tasks: [...project.tasks.values()]
 			.filter((task) => task.kind !== "hook")
 			.map((task) => ({
 				name: task.name,
-				...(task.desc !== undefined
-					? {
-							desc: task.desc,
-						}
-					: {}),
+				...(task.desc !== undefined ? { desc: task.desc } : {}),
 				localName: task.localName,
 				args: Object.fromEntries(
 					Object.entries(task.args).map(([flag, def]) => [
 						flag,
 						{
 							type: def.type,
-							...(def.short !== undefined
-								? {
-										short: def.short,
-									}
-								: {}),
-							...(def.description !== undefined
-								? {
-										description: def.description,
-									}
-								: {}),
+							...(def.short !== undefined ? { short: def.short } : {}),
+							...(def.description !== undefined ? { description: def.description } : {}),
 							...((def.choices ?? def.suggest) !== undefined
-								? {
-										choices: def.choices ?? def.suggest,
-									}
+								? { choices: def.choices ?? def.suggest }
 								: {}),
 						},
 					]),
@@ -146,9 +138,7 @@ function snapshotOf(project: Project): Snapshot {
 			})),
 		modes: project.modes,
 		members: (project.members ?? []).map((m) => m.name),
-		hooks: [
-			...project.hooks.keys(),
-		],
+		hooks: [...project.hooks.keys()],
 	};
 }
 
@@ -177,7 +167,10 @@ export function refreshCompletionCache(project: Project): void {
 function sameSources(snapshot: Snapshot, project: Project): boolean {
 	const stored = Object.keys(snapshot.sources);
 	const present = project.sources.filter((path) => mtime(path) !== undefined);
-	return stored.length === present.length && present.every((path) => snapshot.sources[path] !== undefined);
+	return (
+		stored.length === present.length &&
+		present.every((path) => snapshot.sources[path] !== undefined)
+	);
 }
 
 function readFresh(rootDir: string): Snapshot | undefined {
@@ -196,7 +189,10 @@ function readFresh(rootDir: string): Snapshot | undefined {
 			}
 		}
 		// A do.ts created since the snapshot would not be in its sources.
-		if (!paths.some((p) => p.endsWith(CONFIG_FILENAME)) && existsSync(join(rootDir, CONFIG_FILENAME))) {
+		if (
+			!paths.some((p) => p.endsWith(CONFIG_FILENAME)) &&
+			existsSync(join(rootDir, CONFIG_FILENAME))
+		) {
 			return undefined;
 		}
 		return snapshot;
@@ -239,12 +235,7 @@ function namespaces(snap: Snapshot): Map<string, number> {
 function findTask(
 	snap: Snapshot,
 	words: readonly string[],
-):
-	| {
-			task: CachedTask;
-			used: number;
-	  }
-	| undefined {
+): { task: CachedTask; used: number } | undefined {
 	const byName = (name: string): CachedTask | undefined => {
 		const exact = snap.tasks.find((t) => t.name === name);
 		if (exact !== undefined) {
@@ -259,18 +250,12 @@ function findTask(
 	}
 	const direct = byName(first);
 	if (direct !== undefined) {
-		return {
-			task: direct,
-			used: 1,
-		};
+		return { task: direct, used: 1 };
 	}
 	if (second !== undefined) {
 		const joined = byName(`${first}:${second}`);
 		if (joined !== undefined) {
-			return {
-				task: joined,
-				used: 2,
-			};
+			return { task: joined, used: 2 };
 		}
 	}
 	return undefined;
@@ -283,22 +268,25 @@ const ALL_FLAGS = FLAGS as readonly FlagSpec[];
 const VALUE_TOKENS: ReadonlySet<string> = new Set(
 	ALL_FLAGS.filter((flag) => flag.value === "required").flatMap((flag) => [
 		`--${flag.name}`,
-		...(flag.short !== undefined
-			? [
-					`-${flag.short}`,
-				]
-			: []),
+		...(flag.short !== undefined ? [`-${flag.short}`] : []),
 	]),
 );
 
 /** Command words a person may type: the registry's words minus hidden entries. */
 function commandWords(): CommandSpec[] {
-	return (COMMANDS as readonly CommandSpec[]).filter((command) => command.word && command.hidden !== true);
+	return (COMMANDS as readonly CommandSpec[]).filter(
+		(command) => command.word && command.hidden !== true,
+	);
 }
 
 /** Commands whose task names are followed by that task's own flags and values. */
 function runsTasks(command: string, action: string | undefined): boolean {
-	return command === "task" || command === "run" || command === "ci" || (command === "bg" && action === "start");
+	return (
+		command === "task" ||
+		command === "run" ||
+		command === "ci" ||
+		(command === "bg" && action === "start")
+	);
 }
 
 /**
@@ -308,9 +296,7 @@ function runsTasks(command: string, action: string | undefined): boolean {
 export async function completions(words: readonly string[]): Promise<string[]> {
 	// `--empty` (before `--`) means the cursor sits on a fresh word — sent by
 	// shells that can't pass a literal "" to native commands (PowerShell).
-	let raw = [
-		...words,
-	];
+	let raw = [...words];
 	let cursorOnFreshWord = false;
 	if (raw[0] === "--empty") {
 		cursorOnFreshWord = true;
@@ -347,7 +333,8 @@ export async function completions(words: readonly string[]): Promise<string[]> {
 	}
 
 	const first = positionals[0];
-	const spec = first === undefined ? undefined : commandWords().find((command) => command.name === first);
+	const spec =
+		first === undefined ? undefined : commandWords().find((command) => command.name === first);
 	const commandName = spec?.name ?? "task";
 	const rest = spec === undefined ? positionals : positionals.slice(1);
 	const action = spec?.actions.find((a) => a.name === rest[0]);
@@ -368,12 +355,7 @@ export async function completions(words: readonly string[]): Promise<string[]> {
 
 	/** The task the words after a task-running command name, if any. */
 	const taskContext = async (): Promise<
-		| {
-				task: CachedTask;
-				used: number;
-				given: number;
-		  }
-		| undefined
+		{ task: CachedTask; used: number; given: number } | undefined
 	> => {
 		if (!runs) {
 			return undefined;
@@ -381,12 +363,7 @@ export async function completions(words: readonly string[]): Promise<string[]> {
 		const taskWords = action !== undefined ? rest.slice(1) : rest;
 		const s = await getSnap();
 		const found = s === undefined ? undefined : findTask(s, taskWords);
-		return found === undefined
-			? undefined
-			: {
-					...found,
-					given: taskWords.length - found.used,
-				};
+		return found === undefined ? undefined : { ...found, given: taskWords.length - found.used };
 	};
 
 	/** The values one registry flag takes. */
@@ -468,8 +445,8 @@ export async function completions(words: readonly string[]): Promise<string[]> {
 		const taskFlag =
 			context === undefined
 				? undefined
-				: (context.task.args[previous.replace(/^-+/, "")]
-					?? Object.values(context.task.args).find((def) => previous === `-${def.short}`));
+				: (context.task.args[previous.replace(/^-+/, "")] ??
+					Object.values(context.task.args).find((def) => previous === `-${def.short}`));
 		if (taskFlag !== undefined) {
 			if (taskFlag.type !== "boolean") {
 				for (const choice of taskFlag.choices ?? []) {
@@ -535,13 +512,7 @@ export async function completions(words: readonly string[]): Promise<string[]> {
 			return out;
 		}
 		// `dun db <Tab>`: the namespace's own tasks.
-		if (
-			positionals.length === 1
-			&& namespaces(s).has(first)
-			&& findTask(s, [
-				first,
-			])?.used !== 1
-		) {
+		if (positionals.length === 1 && namespaces(s).has(first) && findTask(s, [first])?.used !== 1) {
 			emitNamespace(s, first, emit);
 			return out;
 		}
@@ -562,17 +533,17 @@ export async function completions(words: readonly string[]): Promise<string[]> {
 			return out;
 		}
 	}
-	if (spec.actions.length > 0 && rest.length > 0 && action === undefined && spec.args.length === 0) {
+	if (
+		spec.actions.length > 0 &&
+		rest.length > 0 &&
+		action === undefined &&
+		spec.args.length === 0
+	) {
 		return out;
 	}
 	const argSpecs = action?.args ?? spec.args;
 	const given = action !== undefined ? rest.slice(1) : rest;
-	await emitArgs(argSpecs, given, runs, context, {
-		emit,
-		emitTasks,
-		emitSource,
-		getSnap,
-	});
+	await emitArgs(argSpecs, given, runs, context, { emit, emitTasks, emitSource, getSnap });
 	return out;
 }
 
@@ -588,13 +559,7 @@ async function emitArgs(
 	argSpecs: readonly ArgSpec[],
 	given: readonly string[],
 	runs: boolean,
-	context:
-		| {
-				task: CachedTask;
-				used: number;
-				given: number;
-		  }
-		| undefined,
+	context: { task: CachedTask; used: number; given: number } | undefined,
 	{ emit, emitTasks, emitSource, getSnap }: Emitters,
 ): Promise<void> {
 	const last = argSpecs.at(-1);
@@ -636,7 +601,11 @@ async function emitArgs(
 	}
 }
 
-function emitNamespace(snap: Snapshot, ns: string, emit: (value: string, desc: string) => void): void {
+function emitNamespace(
+	snap: Snapshot,
+	ns: string,
+	emit: (value: string, desc: string) => void,
+): void {
 	for (const task of snap.tasks) {
 		if (task.name.startsWith(`${ns}:`)) {
 			emit(task.name.slice(ns.length + 1), task.desc ?? "");
@@ -656,7 +625,11 @@ export async function completeCommand(words: string[]): Promise<number> {
 	return 0;
 }
 
-function emitPositional(task: CachedTask, given: number, emit: (value: string, desc: string) => void): void {
+function emitPositional(
+	task: CachedTask,
+	given: number,
+	emit: (value: string, desc: string) => void,
+): void {
 	const index = Math.min(given, task.positional.length - 1);
 	const flag = task.positional[index] as string;
 	const def = task.args[flag];

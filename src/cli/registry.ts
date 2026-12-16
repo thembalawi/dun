@@ -97,12 +97,7 @@ export interface EnvVarSpec {
 	readonly kind: "read" | "set" | "internal" | "test";
 }
 
-const TASKS: ArgSpec = {
-	name: "task",
-	values: "tasks",
-	required: true,
-	variadic: true,
-};
+const TASKS: ArgSpec = { name: "task", values: "tasks", required: true, variadic: true };
 
 export const COMMANDS = [
 	{
@@ -111,9 +106,7 @@ export const COMMANDS = [
 		usage: "<task...> [flags] [-- args]",
 		description: "Run tasks and their dependencies",
 		group: "tasks",
-		args: [
-			TASKS,
-		],
+		args: [TASKS],
 		actions: [],
 	},
 	{
@@ -122,14 +115,7 @@ export const COMMANDS = [
 		usage: "<ns> [task]",
 		description: "List a namespace, or run one of its tasks (same as <ns>:<task>)",
 		group: "tasks",
-		args: [
-			{
-				name: "task",
-				values: "tasks",
-				required: false,
-				variadic: true,
-			},
-		],
+		args: [{ name: "task", values: "tasks", required: false, variadic: true }],
 		actions: [],
 	},
 	{
@@ -147,9 +133,7 @@ export const COMMANDS = [
 		usage: "run <task...>",
 		description: "Run a task whose name is also a command",
 		group: "tasks",
-		args: [
-			TASKS,
-		],
+		args: [TASKS],
 		actions: [],
 	},
 	{
@@ -158,14 +142,7 @@ export const COMMANDS = [
 		usage: "explain <task>",
 		description: "Explain the plan: cache verdicts, inputs, and how each task runs",
 		group: "tasks",
-		args: [
-			{
-				name: "task",
-				values: "tasks",
-				required: true,
-				variadic: false,
-			},
-		],
+		args: [{ name: "task", values: "tasks", required: true, variadic: false }],
 		actions: [],
 	},
 	{
@@ -192,14 +169,7 @@ export const COMMANDS = [
 		usage: "usage [task] [--since <span>] [--all]",
 		description: "Every task with its runs and last run; tasks never run",
 		group: "tasks",
-		args: [
-			{
-				name: "task",
-				values: "tasks",
-				required: false,
-				variadic: false,
-			},
-		],
+		args: [{ name: "task", values: "tasks", required: false, variadic: false }],
 		actions: [],
 	},
 	{
@@ -210,42 +180,17 @@ export const COMMANDS = [
 		group: "background",
 		args: [],
 		actions: [
-			{
-				name: "start",
-				description: "Start in the background; returns once ready",
-				args: [
-					TASKS,
-				],
-			},
-			{
-				name: "ps",
-				description: "What is running",
-				args: [],
-				default: true,
-			},
+			{ name: "start", description: "Start in the background; returns once ready", args: [TASKS] },
+			{ name: "ps", description: "What is running", args: [], default: true },
 			{
 				name: "logs",
 				description: "Show a background run's log (--follow to keep reading)",
-				args: [
-					{
-						name: "run",
-						values: "bg-runs",
-						required: true,
-						variadic: false,
-					},
-				],
+				args: [{ name: "run", values: "bg-runs", required: true, variadic: false }],
 			},
 			{
 				name: "stop",
 				description: "Stop one, or everything",
-				args: [
-					{
-						name: "run",
-						values: "bg-runs",
-						required: false,
-						variadic: true,
-					},
-				],
+				args: [{ name: "run", values: "bg-runs", required: false, variadic: true }],
 			},
 		],
 	},
@@ -255,16 +200,8 @@ export const COMMANDS = [
 		usage: "ci <task...> [--all] [--base <rev>] | ci init",
 		description: "CI run: only what changed, folded logs, annotations",
 		group: "ci",
-		args: [
-			TASKS,
-		],
-		actions: [
-			{
-				name: "init",
-				description: "Write .github/workflows/ci.yml",
-				args: [],
-			},
-		],
+		args: [TASKS],
+		actions: [{ name: "init", description: "Write .github/workflows/ci.yml", args: [] }],
 	},
 	{
 		name: "affected",
@@ -272,9 +209,7 @@ export const COMMANDS = [
 		usage: "affected <task...> [--base <rev>] [--github-output]",
 		description: "Did these tasks' inputs change?",
 		group: "ci",
-		args: [
-			TASKS,
-		],
+		args: [TASKS],
 		actions: [],
 	},
 	{
@@ -285,33 +220,13 @@ export const COMMANDS = [
 		group: "ci",
 		args: [],
 		actions: [
-			{
-				name: "install",
-				description: "Install the declared hooks",
-				args: [],
-			},
-			{
-				name: "uninstall",
-				description: "Remove the installed hooks",
-				args: [],
-			},
-			{
-				name: "list",
-				description: "List the declared hooks",
-				args: [],
-				default: true,
-			},
+			{ name: "install", description: "Install the declared hooks", args: [] },
+			{ name: "uninstall", description: "Remove the installed hooks", args: [] },
+			{ name: "list", description: "List the declared hooks", args: [], default: true },
 			{
 				name: "run",
 				description: "Run one hook now",
-				args: [
-					{
-						name: "hook",
-						values: "hooks",
-						required: true,
-						variadic: false,
-					},
-				],
+				args: [{ name: "hook", values: "hooks", required: true, variadic: false }],
 			},
 		],
 	},
@@ -343,15 +258,12 @@ export const COMMANDS = [
 		actions: [
 			{
 				name: "install",
-				description: "Copy the skill into .claude/skills of the repo (--global: of your home directory)",
+				description:
+					"Copy the skill into .claude/skills of the repo (--global: of your home directory)",
 				args: [],
 				default: true,
 			},
-			{
-				name: "path",
-				description: "Print where the bundled skill lives",
-				args: [],
-			},
+			{ name: "path", description: "Print where the bundled skill lives", args: [] },
 		],
 	},
 	{
@@ -360,14 +272,7 @@ export const COMMANDS = [
 		usage: "completion <shell>",
 		description: "Print shell completions (bash|zsh|fish|powershell)",
 		group: "more",
-		args: [
-			{
-				name: "shell",
-				values: "shells",
-				required: true,
-				variadic: false,
-			},
-		],
+		args: [{ name: "shell", values: "shells", required: true, variadic: false }],
 		actions: [],
 	},
 	{
@@ -455,11 +360,7 @@ export const FLAGS = [
 		name: "log-order",
 		value: "required",
 		valueName: "mode",
-		choices: [
-			"stream",
-			"grouped",
-			"auto",
-		],
+		choices: ["stream", "grouped", "auto"],
 		description: "How parallel output is ordered (default: auto)",
 		scope: "global",
 	},
@@ -467,11 +368,7 @@ export const FLAGS = [
 		name: "output-logs",
 		value: "required",
 		valueName: "mode",
-		choices: [
-			"full",
-			"errors-only",
-			"none",
-		],
+		choices: ["full", "errors-only", "none"],
 		description: "Which task output is shown (default: full)",
 		scope: "global",
 	},
@@ -479,9 +376,7 @@ export const FLAGS = [
 		name: "dry",
 		value: "optional",
 		valueName: "json",
-		choices: [
-			"json",
-		],
+		choices: ["json"],
 		description: "Show the plan without running anything (--dry=json: machine-readable)",
 		scope: "global",
 	},
@@ -523,7 +418,8 @@ export const FLAGS = [
 	{
 		name: "isolate",
 		value: "none",
-		description: "Run piped even at a terminal: own process group, stdin closed, output prefixed and masked",
+		description:
+			"Run piped even at a terminal: own process group, stdin closed, output prefixed and masked",
 		scope: "global",
 	},
 	{
@@ -557,11 +453,7 @@ export const FLAGS = [
 		name: "color",
 		value: "required",
 		valueName: "mode",
-		choices: [
-			"auto",
-			"always",
-			"never",
-		],
+		choices: ["auto", "always", "never"],
 		description: "Colored output (default: auto)",
 		scope: "global",
 	},
@@ -572,36 +464,15 @@ export const FLAGS = [
 		scope: "global",
 		means: "--color=never",
 	},
-	{
-		name: "help",
-		short: "h",
-		value: "none",
-		description: "Show help",
-		scope: "global",
-	},
-	{
-		name: "version",
-		short: "V",
-		value: "none",
-		description: "Show version",
-		scope: "global",
-	},
-	{
-		name: "dot",
-		value: "none",
-		description: "Graphviz dot instead of mermaid",
-		scope: [
-			"graph",
-		],
-	},
+	{ name: "help", short: "h", value: "none", description: "Show help", scope: "global" },
+	{ name: "version", short: "V", value: "none", description: "Show version", scope: "global" },
+	{ name: "dot", value: "none", description: "Graphviz dot instead of mermaid", scope: ["graph"] },
 	{
 		name: "all",
 		value: "none",
-		description: "ci: run everything requested, not only what changed; usage: every task, used or not",
-		scope: [
-			"ci",
-			"usage",
-		],
+		description:
+			"ci: run everything requested, not only what changed; usage: every task, used or not",
+		scope: ["ci", "usage"],
 	},
 	{
 		name: "base",
@@ -609,57 +480,40 @@ export const FLAGS = [
 		valueName: "rev",
 		values: "rev",
 		description: "Git revision to compare against",
-		scope: [
-			"ci",
-			"affected",
-		],
+		scope: ["ci", "affected"],
 	},
 	{
 		name: "github-output",
 		value: "none",
 		description: "Also write the result to $GITHUB_OUTPUT",
-		scope: [
-			"affected",
-		],
+		scope: ["affected"],
 	},
 	{
 		name: "follow",
 		value: "none",
 		description: "Keep reading the log as it grows (bg logs)",
-		scope: [
-			"bg",
-		],
+		scope: ["bg"],
 	},
 	{
 		name: "global",
 		value: "none",
 		description: "Install into your home directory instead of the repo (skill install)",
-		scope: [
-			"skill",
-		],
+		scope: ["skill"],
 	},
 	{
 		name: "since",
 		value: "required",
 		valueName: "span",
 		values: "duration",
-		suggest: [
-			"7d",
-			"30d",
-			"90d",
-		],
+		suggest: ["7d", "30d", "90d"],
 		description: "Only usage since 30d / 2w / a date",
-		scope: [
-			"usage",
-		],
+		scope: ["usage"],
 	},
 	{
 		name: "docker",
 		value: "none",
 		description: "Prune for a Docker layer (the only mode)",
-		scope: [
-			"prune",
-		],
+		scope: ["prune"],
 	},
 	{
 		name: "out",
@@ -667,9 +521,7 @@ export const FLAGS = [
 		valueName: "dir",
 		values: "path",
 		description: "Output directory (default: out)",
-		scope: [
-			"prune",
-		],
+		scope: ["prune"],
 	},
 ] as const satisfies readonly FlagSpec[];
 
@@ -699,22 +551,14 @@ export const ENV_VARS = [
 		description: "1: poll for file changes instead of using native watchers",
 		kind: "read",
 	},
-	{
-		name: `${ENV_PREFIX}LOG`,
-		description: "debug: print debug lines to stderr",
-		kind: "read",
-	},
+	{ name: `${ENV_PREFIX}LOG`, description: "debug: print debug lines to stderr", kind: "read" },
 	{
 		name: `${ENV_PREFIX}ASSUME_TTY`,
 		description:
 			"1: count stdin and stdout as a terminal: questions read their answer from a pipe, and a one-at-a-time run uses the foreground profile",
 		kind: "read",
 	},
-	{
-		name: `${ENV_PREFIX}MODE`,
-		description: "The active --mode",
-		kind: "set",
-	},
+	{ name: `${ENV_PREFIX}MODE`, description: "The active --mode", kind: "set" },
 	{
 		name: `${ENV_PREFIX}NESTED`,
 		description: "1 inside a task, so a nested run knows it is one",
@@ -735,11 +579,7 @@ export const ENV_VARS = [
 		description: "The ssh program: a path, or a JSON argv",
 		kind: "test",
 	},
-	{
-		name: `${ENV_PREFIX}DOCKER`,
-		description: "The docker program, as a JSON argv",
-		kind: "test",
-	},
+	{ name: `${ENV_PREFIX}DOCKER`, description: "The docker program, as a JSON argv", kind: "test" },
 ] as const satisfies readonly EnvVarSpec[];
 
 // --------------------------------------------------------------------------
@@ -753,45 +593,23 @@ export type CommandName = Cmd["name"];
 export type FlagName = Flag["name"];
 
 /** The parsed value of one flag. */
-export type FlagValueOf<F> = F extends {
-	value: "none";
-}
+export type FlagValueOf<F> = F extends { value: "none" }
 	? boolean
-	: F extends {
-				multiple: true;
-			}
+	: F extends { multiple: true }
 		? string[]
-		: F extends {
-					value: "optional";
-					choices: readonly (infer C)[];
-				}
+		: F extends { value: "optional"; choices: readonly (infer C)[] }
 			? true | C
-			: F extends {
-						value: "optional";
-					}
+			: F extends { value: "optional" }
 				? true | string
-				: F extends {
-							choices: readonly (infer C)[];
-						}
+				: F extends { choices: readonly (infer C)[] }
 					? C
 					: string;
 
-export type FlagValue<N extends FlagName> = FlagValueOf<
-	Extract<
-		Flag,
-		{
-			name: N;
-		}
-	>
->;
+export type FlagValue<N extends FlagName> = FlagValueOf<Extract<Flag, { name: N }>>;
 
-type Accepts<F, C extends string> = F extends {
-	scope: "global";
-}
+type Accepts<F, C extends string> = F extends { scope: "global" }
 	? true
-	: F extends {
-				scope: readonly (infer S)[];
-			}
+	: F extends { scope: readonly (infer S)[] }
 		? C extends S
 			? true
 			: false
@@ -813,7 +631,9 @@ export function commandSpec(name: string): CommandSpec | undefined {
 
 /** The flags a command accepts: every global flag, then its own. */
 export function flagsFor(command: string): FlagSpec[] {
-	return (FLAGS as readonly FlagSpec[]).filter((flag) => flag.scope === "global" || flag.scope.includes(command));
+	return (FLAGS as readonly FlagSpec[]).filter(
+		(flag) => flag.scope === "global" || flag.scope.includes(command),
+	);
 }
 
 /** The flag a token names (`--mode`, `-m`, `--mode=prod`), among those `command` accepts. */

@@ -34,9 +34,7 @@ export interface SinkOptions {
 
 export interface MultiplexerOptions {
 	/** `dun ci`: keep failed tasks' lines for the recap; `groups` wraps flushes in GitHub `::group::`. */
-	ci?: {
-		groups: boolean;
-	};
+	ci?: { groups: boolean };
 	/** Applied to each line before it is shown, kept or captured. */
 	mask?: (line: string) => string;
 }
@@ -92,10 +90,7 @@ export class OutputMultiplexer {
 		// errors-only must buffer even in stream order — whether to show output
 		// is only known once the task settles.
 		const buffering = this.#order === "grouped" || this.#logs === "errors-only";
-		const buffered: {
-			text: string;
-			isErr: boolean;
-		}[] = [];
+		const buffered: { text: string; isErr: boolean }[] = [];
 		const raw: string[] = [];
 		let truncated = false;
 
@@ -116,10 +111,7 @@ export class OutputMultiplexer {
 			}
 			const text = `${prefix}${line}\n`;
 			if (buffering) {
-				buffered.push({
-					text,
-					isErr,
-				});
+				buffered.push({ text, isErr });
 				// A persistent service never "finishes" — cap the buffer so it
 				// cannot grow without bound over a long session.
 				if (buffered.length > MAX_BUFFERED_LINES) {
@@ -133,11 +125,7 @@ export class OutputMultiplexer {
 
 		const push = (chunk: Uint8Array, isErr: boolean): void => {
 			const decoder = isErr ? errDecoder : outDecoder;
-			const text =
-				(isErr ? errTail : outTail)
-				+ decoder.decode(chunk, {
-					stream: true,
-				});
+			const text = (isErr ? errTail : outTail) + decoder.decode(chunk, { stream: true });
 			const lines = text.split("\n");
 			const tail = lines.pop() ?? "";
 			if (isErr) {
@@ -188,12 +176,7 @@ export class OutputMultiplexer {
 					truncated = false;
 				}
 				if (!ok && this.#keepFailures) {
-					this.failures.push({
-						name,
-						lines: [
-							...raw,
-						],
-					});
+					this.failures.push({ name, lines: [...raw] });
 				}
 				raw.length = 0;
 			},
@@ -201,7 +184,10 @@ export class OutputMultiplexer {
 	}
 
 	/** Consume a ReadableStream into a sink channel. */
-	static async pipe(stream: ReadableStream<Uint8Array>, write: (chunk: Uint8Array) => void): Promise<void> {
+	static async pipe(
+		stream: ReadableStream<Uint8Array>,
+		write: (chunk: Uint8Array) => void,
+	): Promise<void> {
 		const reader = stream.getReader();
 		for (;;) {
 			const { done, value } = await reader.read();

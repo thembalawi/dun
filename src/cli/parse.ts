@@ -4,6 +4,7 @@
  */
 
 import { parseArgs } from "node:util";
+
 import {
 	COMMANDS,
 	type CommandName,
@@ -34,11 +35,7 @@ export interface GlobalFlags {
 	/** `--reveal` (with `--print-env`): show secret values unmasked. */
 	reveal: boolean;
 	/** Git-aware task selection. `base: undefined` = auto-detect the base rev. */
-	affected:
-		| false
-		| {
-				base: string | undefined;
-		  };
+	affected: false | { base: string | undefined };
 	/** Chrome trace output path, or false. */
 	profile: string | false;
 	/** `--mode <name>` (validated against the project's declared modes). */
@@ -63,57 +60,28 @@ export type Command =
 			kind: "list";
 			/** `dun db` lists one namespace; set when the namespace is resolved later. */
 	  }
-	| ({
-			kind: "run";
-	  } & RunLike)
+	| ({ kind: "run" } & RunLike)
 	| ({
 			kind: "ci";
 			/** Run everything requested, not only what changed. */
 			all: boolean;
 			base: string | undefined;
 	  } & RunLike)
-	| {
-			kind: "ci-init";
-	  }
-	| {
-			kind: "affected";
-			tasks: string[];
-			base: string | undefined;
-			githubOutput: boolean;
-	  }
-	| ({
-			kind: "bg-start";
-	  } & RunLike)
-	| {
-			kind: "bg-stop";
-			tasks: string[];
-	  }
-	| {
-			kind: "bg-ps";
-	  }
-	| {
-			kind: "bg-logs";
-			task: string;
-			follow: boolean;
-	  }
+	| { kind: "ci-init" }
+	| { kind: "affected"; tasks: string[]; base: string | undefined; githubOutput: boolean }
+	| ({ kind: "bg-start" } & RunLike)
+	| { kind: "bg-stop"; tasks: string[] }
+	| { kind: "bg-ps" }
+	| { kind: "bg-logs"; task: string; follow: boolean }
 	| {
 			kind: "hooks";
 			action: "install" | "uninstall" | "list" | "run";
 			hook: string | undefined;
 			rest: string[];
 	  }
-	| {
-			kind: "prune";
-			out: string;
-	  }
-	| {
-			kind: "skill";
-			action: "install" | "path";
-			global: boolean;
-	  }
-	| {
-			kind: "doctor";
-	  }
+	| { kind: "prune"; out: string }
+	| { kind: "skill"; action: "install" | "path"; global: boolean }
+	| { kind: "doctor" }
 	| {
 			kind: "usage";
 			/** Words naming one task (`db reset`), or none for the whole report. */
@@ -121,43 +89,20 @@ export type Command =
 			since: string | undefined;
 			all: boolean;
 	  }
-	| {
-			kind: "pick";
-	  }
-	| {
-			kind: "graph";
-			dot: boolean;
-	  }
-	| {
-			kind: "init";
-	  }
-	| {
-			kind: "completion";
-			shell: string | undefined;
-	  }
-	| {
-			kind: "complete";
-			words: string[];
-	  }
-	| {
-			kind: "print-env";
-			task: string;
-	  }
-	| {
-			kind: "explain";
-			task: string;
-	  }
+	| { kind: "pick" }
+	| { kind: "graph"; dot: boolean }
+	| { kind: "init" }
+	| { kind: "completion"; shell: string | undefined }
+	| { kind: "complete"; words: string[] }
+	| { kind: "print-env"; task: string }
+	| { kind: "explain"; task: string }
 	| {
 			kind: "help";
 			/** `dun <command> --help`: that command's help; absent for the global help. */
 			command?: CommandName;
 	  }
-	| {
-			kind: "version";
-	  }
-	| {
-			kind: "worker";
-	  };
+	| { kind: "version" }
+	| { kind: "worker" };
 
 export interface ParsedCli {
 	command: Command;
@@ -169,22 +114,17 @@ const ALL_FLAGS = FLAGS as readonly FlagSpec[];
 
 /** Words that are dun commands, not task names (a same-named task runs via `dun run <name>`). */
 export const SUBCOMMANDS: ReadonlySet<string> = new Set(
-	(COMMANDS as readonly CommandSpec[]).filter((command) => command.word).map((command) => command.name),
+	(COMMANDS as readonly CommandSpec[])
+		.filter((command) => command.word)
+		.map((command) => command.name),
 );
 
 /** Subcommands whose tail is parsed like a run: `[globals] tasks... [task flags] [-- rest]`. */
-const RUN_LIKE = new Set([
-	"run",
-	"ci",
-]);
+const RUN_LIKE = new Set(["run", "ci"]);
 
 type ParseOptions = Record<
 	string,
-	{
-		type: "boolean" | "string";
-		short?: string;
-		multiple?: boolean;
-	}
+	{ type: "boolean" | "string"; short?: string; multiple?: boolean }
 >;
 
 /** `parseArgs` options for some registry flags. A flag that `means` another is rewritten before parsing. */
@@ -196,16 +136,8 @@ function optionsOf(flags: readonly FlagSpec[]): ParseOptions {
 		}
 		options[flag.name] = {
 			type: flag.value === "none" ? "boolean" : "string",
-			...(flag.short !== undefined
-				? {
-						short: flag.short,
-					}
-				: {}),
-			...(flag.multiple === true
-				? {
-						multiple: true,
-					}
-				: {}),
+			...(flag.short !== undefined ? { short: flag.short } : {}),
+			...(flag.multiple === true ? { multiple: true } : {}),
 		};
 	}
 	return options;
@@ -216,32 +148,23 @@ const GLOBAL_OPTIONS = optionsOf(ALL_FLAGS.filter((flag) => flag.scope === "glob
 
 /** A command's own options, on top of the global ones. */
 function commandOptions(command: string): ParseOptions {
-	return optionsOf(ALL_FLAGS.filter((flag) => flag.scope !== "global" && flag.scope.includes(command)));
+	return optionsOf(
+		ALL_FLAGS.filter((flag) => flag.scope !== "global" && flag.scope.includes(command)),
+	);
 }
 
 /** Flags that consume the next token when written space-separated. */
 const VALUE_FLAGS: ReadonlySet<string> = new Set(
 	ALL_FLAGS.filter((flag) => flag.value === "required").flatMap((flag) => [
 		`--${flag.name}`,
-		...(flag.short !== undefined
-			? [
-					`-${flag.short}`,
-				]
-			: []),
+		...(flag.short !== undefined ? [`-${flag.short}`] : []),
 	]),
 );
 
 /** `--no-color` is written as `--color=never`. */
 const MEANS: ReadonlyMap<string, string> = new Map(
 	ALL_FLAGS.flatMap((flag) =>
-		flag.means === undefined
-			? []
-			: [
-					[
-						`--${flag.name}`,
-						flag.means,
-					] as const,
-				],
+		flag.means === undefined ? [] : [[`--${flag.name}`, flag.means] as const],
 	),
 );
 
@@ -271,7 +194,10 @@ function chosen(values: Record<string, unknown>, name: FlagName): string | undef
 	if (value === undefined || bare || spec.choices === undefined || spec.choices.includes(value)) {
 		return value;
 	}
-	throw new DunError("usage", `Invalid value "${value}" for --${name}. Expected one of: ${spec.choices.join(", ")}.`);
+	throw new DunError(
+		"usage",
+		`Invalid value "${value}" for --${name}. Expected one of: ${spec.choices.join(", ")}.`,
+	);
 }
 
 /** Index of the first positional token (global flags and their values come before it). */
@@ -290,10 +216,7 @@ function firstPositionalIndex(tokens: readonly string[]): number {
 }
 
 /** Run-mode tail: leading bare words are task names; the rest belongs to the (single) task. */
-function splitTasks(tail: readonly string[]): {
-	tasks: string[];
-	taskArgv: string[];
-} {
+function splitTasks(tail: readonly string[]): { tasks: string[]; taskArgv: string[] } {
 	const tasks: string[] = [];
 	let i = 0;
 	for (; i < tail.length; i++) {
@@ -303,24 +226,16 @@ function splitTasks(tail: readonly string[]): {
 		}
 		tasks.push(token);
 	}
-	return {
-		tasks,
-		taskArgv: tail.slice(i),
-	};
+	return { tasks, taskArgv: tail.slice(i) };
 }
 
 function parseOptions(
 	tokens: readonly string[],
 	options: Record<string, unknown>,
-): {
-	values: Record<string, unknown>;
-	positionals: string[];
-} {
+): { values: Record<string, unknown>; positionals: string[] } {
 	try {
 		return parseArgs({
-			args: [
-				...tokens,
-			],
+			args: [...tokens],
 			options: options as NonNullable<Parameters<typeof parseArgs>[0]>["options"],
 			strict: true,
 			allowPositionals: true,
@@ -342,12 +257,7 @@ export function parseCli(argv: readonly string[]): ParsedCli {
 
 	// `__worker` is the hidden child-process entry — IPC-driven, no flags.
 	if (head[0] === "__worker") {
-		return {
-			command: {
-				kind: "worker",
-			},
-			flags: defaultsOnly(),
-		};
+		return { command: { kind: "worker" }, flags: defaultsOnly() };
 	}
 
 	// `__complete` receives the raw shell words verbatim — bypass parsing.
@@ -355,15 +265,7 @@ export function parseCli(argv: readonly string[]): ParsedCli {
 		return {
 			command: {
 				kind: "complete",
-				words: [
-					...head.slice(1),
-					...(terminatorIdx === -1
-						? []
-						: [
-								"--",
-								...rest,
-							]),
-				],
+				words: [...head.slice(1), ...(terminatorIdx === -1 ? [] : ["--", ...rest])],
 			},
 			flags: defaultsOnly(),
 		};
@@ -390,23 +292,12 @@ export function parseCli(argv: readonly string[]): ParsedCli {
 		const afterVerb = subTail.slice(1);
 		const pos = firstPositionalIndex(afterVerb);
 		runTail = afterVerb.slice(pos);
-		subTail = [
-			"start",
-			...afterVerb.slice(0, pos),
-		];
+		subTail = ["start", ...afterVerb.slice(0, pos)];
 	}
 	const options =
-		sub !== undefined
-			? {
-					...GLOBAL_OPTIONS,
-					...commandOptions(sub),
-				}
-			: GLOBAL_OPTIONS;
+		sub !== undefined ? { ...GLOBAL_OPTIONS, ...commandOptions(sub) } : GLOBAL_OPTIONS;
 	const { values, positionals } = parseOptions(
-		[
-			...globalArgv,
-			...subTail.map(normalizeToken),
-		],
+		[...globalArgv, ...subTail.map(normalizeToken)],
 		options,
 	);
 
@@ -428,9 +319,7 @@ export function parseCli(argv: readonly string[]): ParsedCli {
 		affected:
 			values.affected === undefined
 				? false
-				: {
-						base: values.affected === "" ? undefined : (values.affected as string),
-					},
+				: { base: values.affected === "" ? undefined : (values.affected as string) },
 		profile:
 			values.profile === undefined
 				? false
@@ -445,10 +334,7 @@ export function parseCli(argv: readonly string[]): ParsedCli {
 	};
 
 	const printEnv = values["print-env"] as string | undefined;
-	const runLike = (): RunLike => ({
-		...splitTasks(runTail),
-		rest,
-	});
+	const runLike = (): RunLike => ({ ...splitTasks(runTail), rest });
 
 	if (flags.reveal && printEnv === undefined) {
 		throw new DunError("usage", "--reveal only works with --print-env <task>.");
@@ -459,46 +345,27 @@ export function parseCli(argv: readonly string[]): ParsedCli {
 		const spec = sub === undefined ? undefined : commandSpec(sub);
 		command =
 			spec === undefined || spec.hidden === true
-				? {
-						kind: "help",
-					}
-				: {
-						kind: "help",
-						command: spec.name as CommandName,
-					};
+				? { kind: "help" }
+				: { kind: "help", command: spec.name as CommandName };
 	} else if (flags.version) {
-		command = {
-			kind: "version",
-		};
+		command = { kind: "version" };
 	} else if (printEnv !== undefined) {
 		if (printEnv === "") {
 			throw new DunError("usage", "--print-env requires a task name.");
 		}
-		command = {
-			kind: "print-env",
-			task: printEnv,
-		};
+		command = { kind: "print-env", task: printEnv };
 	} else if (values.interactive === true) {
-		command = {
-			kind: "pick",
-		};
+		command = { kind: "pick" };
 	} else if (first === undefined || first === "ls") {
-		command = {
-			kind: "list",
-		};
+		command = { kind: "list" };
 	} else if (first === "run") {
-		command = {
-			kind: "run",
-			...runLike(),
-		};
+		command = { kind: "run", ...runLike() };
 		if (command.tasks.length === 0) {
 			throw new DunError("usage", "run requires at least one task name.");
 		}
 	} else if (first === "ci") {
 		if (positionals[0] === "init") {
-			command = {
-				kind: "ci-init",
-			};
+			command = { kind: "ci-init" };
 		} else {
 			flags.ci = true;
 			// `dun ci check --all` reads naturally; ci's own flags may follow the tasks.
@@ -518,15 +385,12 @@ export function parseCli(argv: readonly string[]): ParsedCli {
 					taskArgv.push(token);
 				}
 			}
-			command = {
-				kind: "ci",
-				...run,
-				taskArgv,
-				all,
-				base,
-			};
+			command = { kind: "ci", ...run, taskArgv, all, base };
 			if (command.tasks.length === 0) {
-				throw new DunError("usage", 'ci requires a task name, e.g. "dun ci check" (or "dun ci init").');
+				throw new DunError(
+					"usage",
+					'ci requires a task name, e.g. "dun ci check" (or "dun ci init").',
+				);
 			}
 		}
 	} else if (first === "affected") {
@@ -545,39 +409,34 @@ export function parseCli(argv: readonly string[]): ParsedCli {
 	} else if (first === "hooks") {
 		const action = positionals[0] ?? "list";
 		if (action !== "install" && action !== "uninstall" && action !== "list" && action !== "run") {
-			throw new DunError("usage", `Unknown hooks action "${action}". Use: install, uninstall, list, run <hook>.`);
+			throw new DunError(
+				"usage",
+				`Unknown hooks action "${action}". Use: install, uninstall, list, run <hook>.`,
+			);
 		}
 		if (action === "run" && positionals[1] === undefined) {
 			throw new DunError("usage", "hooks run requires a hook name, e.g. pre-commit.");
 		}
-		command = {
-			kind: "hooks",
-			action,
-			hook: positionals[1],
-			rest,
-		};
+		command = { kind: "hooks", action, hook: positionals[1], rest };
 	} else if (first === "prune") {
 		if (values.docker !== true) {
-			throw new DunError("usage", 'prune needs --docker (the only mode so far): "dun prune --docker".');
+			throw new DunError(
+				"usage",
+				'prune needs --docker (the only mode so far): "dun prune --docker".',
+			);
 		}
-		command = {
-			kind: "prune",
-			out: (values.out as string | undefined) ?? "out",
-		};
+		command = { kind: "prune", out: (values.out as string | undefined) ?? "out" };
 	} else if (first === "skill") {
 		const action = positionals[0] ?? "install";
 		if (action !== "install" && action !== "path") {
-			throw new DunError("usage", `Unknown skill action "${action}". Use: install [--global], path.`);
+			throw new DunError(
+				"usage",
+				`Unknown skill action "${action}". Use: install [--global], path.`,
+			);
 		}
-		command = {
-			kind: "skill",
-			action,
-			global: values.global === true,
-		};
+		command = { kind: "skill", action, global: values.global === true };
 	} else if (first === "doctor") {
-		command = {
-			kind: "doctor",
-		};
+		command = { kind: "doctor" };
 	} else if (first === "usage") {
 		command = {
 			kind: "usage",
@@ -586,38 +445,21 @@ export function parseCli(argv: readonly string[]): ParsedCli {
 			all: values.all === true,
 		};
 	} else if (first === "graph") {
-		command = {
-			kind: "graph",
-			dot: values.dot === true,
-		};
+		command = { kind: "graph", dot: values.dot === true };
 	} else if (first === "init") {
-		command = {
-			kind: "init",
-		};
+		command = { kind: "init" };
 	} else if (first === "completion") {
-		command = {
-			kind: "completion",
-			shell: positionals[0],
-		};
+		command = { kind: "completion", shell: positionals[0] };
 	} else if (first === "explain") {
 		if (positionals.length !== 1) {
 			throw new DunError("usage", "explain requires exactly one task name.");
 		}
-		command = {
-			kind: "explain",
-			task: positionals[0] as string,
-		};
+		command = { kind: "explain", task: positionals[0] as string };
 	} else {
-		command = {
-			kind: "run",
-			...runLike(),
-		};
+		command = { kind: "run", ...runLike() };
 	}
 
-	return {
-		command,
-		flags,
-	};
+	return { command, flags };
 }
 
 function parseBg(positionals: string[], runLike: () => RunLike, follow: boolean): Command {
@@ -628,33 +470,24 @@ function parseBg(positionals: string[], runLike: () => RunLike, follow: boolean)
 			if (run.tasks.length === 0) {
 				throw new DunError("usage", "bg start requires a task name.");
 			}
-			return {
-				kind: "bg-start",
-				...run,
-			};
+			return { kind: "bg-start", ...run };
 		}
 		case "stop":
-			return {
-				kind: "bg-stop",
-				tasks: positionals.slice(1),
-			};
+			return { kind: "bg-stop", tasks: positionals.slice(1) };
 		case "ps":
-			return {
-				kind: "bg-ps",
-			};
+			return { kind: "bg-ps" };
 		case "logs": {
 			const task = positionals[1];
 			if (task === undefined) {
 				throw new DunError("usage", "bg logs requires a task name.");
 			}
-			return {
-				kind: "bg-logs",
-				task,
-				follow,
-			};
+			return { kind: "bg-logs", task, follow };
 		}
 		default:
-			throw new DunError("usage", `Unknown bg action "${verb}". Use: start <task>, stop [task], ps, logs <task>.`);
+			throw new DunError(
+				"usage",
+				`Unknown bg action "${verb}". Use: start <task>, stop [task], ps, logs <task>.`,
+			);
 	}
 }
 
@@ -672,13 +505,7 @@ export function extractRunnerFlags(
 	argv: readonly string[],
 	taskFlags: ReadonlySet<string>,
 	taskShorts: ReadonlySet<string> = new Set(),
-): {
-	argv: string[];
-	mode?: string;
-	yes?: boolean;
-	from?: string;
-	until?: string;
-} {
+): { argv: string[]; mode?: string; yes?: boolean; from?: string; until?: string } {
 	const out: string[] = [];
 	const found: Record<string, string | true> = {};
 	for (let i = 0; i < argv.length; i++) {
@@ -715,12 +542,7 @@ export function extractRunnerFlags(
 	}
 	return {
 		argv: out,
-		...(found as {
-			mode?: string;
-			yes?: boolean;
-			from?: string;
-			until?: string;
-		}),
+		...(found as { mode?: string; yes?: boolean; from?: string; until?: string }),
 	};
 }
 

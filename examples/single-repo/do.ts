@@ -18,20 +18,14 @@ export default defineTasks(
 		"db:migrate": {
 			group: "Infra",
 			desc: "Apply pending migrations",
-			deps: [
-				"docker:up",
-			],
+			deps: ["docker:up"],
 			run: "bun prisma migrate deploy",
 		},
 		"db:reset": {
 			group: "Infra",
 			desc: "Reset + reseed the local database",
-			modes: [
-				"dev",
-			],
-			deps: [
-				"docker:up",
-			],
+			modes: ["dev"],
+			deps: ["docker:up"],
 			run: async ({ $ }) => {
 				await $`bun prisma migrate reset --force`;
 				await $`bun prisma db seed`;
@@ -40,10 +34,7 @@ export default defineTasks(
 		"db:backup": task({
 			group: "Infra",
 			desc: "Dump the database and upload it",
-			env: z.object({
-				DATABASE_URL: z.url(),
-				BACKUP_BUCKET: z.string().min(1),
-			}),
+			env: z.object({ DATABASE_URL: z.url(), BACKUP_BUCKET: z.string().min(1) }),
 			run: async ({ $, env }) => {
 				const stamp = new Date().toISOString().replaceAll(/[:.]/g, "-");
 				const file = `backup-${stamp}.sql`;
@@ -58,15 +49,9 @@ export default defineTasks(
 			group: "Dev",
 			desc: "Dev server (restarts on watched changes)",
 			persistent: true,
-			deps: [
-				"docker:up",
-			],
-			watch: [
-				"src/**/*.ts",
-			],
-			ready: {
-				port: 3000,
-			},
+			deps: ["docker:up"],
+			watch: ["src/**/*.ts"],
+			ready: { port: 3000 },
 			run: "bun --watch src/server.ts",
 		},
 		shell: task({
@@ -74,26 +59,11 @@ export default defineTasks(
 			desc: "Open a shell (or any command) in a service container",
 			help: "Runs `docker compose exec <service> <cmd>` with your terminal attached, so prompts and a tty work.",
 			args: {
-				service: {
-					type: "string",
-					short: "s",
-					default: "api",
-					description: "compose service",
-				},
-				cmd: {
-					type: "string",
-					default: "sh",
-					description: "command to run",
-				},
+				service: { type: "string", short: "s", default: "api", description: "compose service" },
+				cmd: { type: "string", default: "sh", description: "command to run" },
 			},
 			run: async ({ exec, args }) => {
-				await exec([
-					"docker",
-					"compose",
-					"exec",
-					args.service,
-					args.cmd,
-				]);
+				await exec(["docker", "compose", "exec", args.service, args.cmd]);
 			},
 		}),
 
@@ -101,19 +71,14 @@ export default defineTasks(
 		typecheck: {
 			group: "Verify",
 			desc: "tsc gate",
-			inputs: [
-				"src/**/*.ts",
-				"tsconfig.json",
-			],
+			inputs: ["src/**/*.ts", "tsconfig.json"],
 			env: [],
 			run: "bunx --bun tsc --noEmit",
 		},
 		test: {
 			group: "Verify",
 			desc: "Test suite (pass extra flags after --)",
-			deps: [
-				"db:migrate",
-			],
+			deps: ["db:migrate"],
 			run: async ({ $, rest }) => {
 				await $`bun test ${rest}`;
 			},
@@ -121,37 +86,21 @@ export default defineTasks(
 		build: {
 			group: "Release",
 			desc: "Production build (cached)",
-			inputs: [
-				"src/**/*.ts",
-				"tsconfig.json",
-			],
-			outputs: [
-				"dist/**",
-			],
+			inputs: ["src/**/*.ts", "tsconfig.json"],
+			outputs: ["dist/**"],
 			env: [],
 			run: "bun build src/server.ts --outdir dist --target bun",
 		},
 		release: task({
 			group: "Release",
 			desc: "Build, containerize, push",
-			modes: [
-				"prod",
-			],
-			deps: [
-				"typecheck",
-				"test",
-				"build",
-			],
+			modes: ["prod"],
+			deps: ["typecheck", "test", "build"],
 			env: z.object({
 				CONTAINER_REGISTRY: z.string(),
 				RELEASE_VERSION: z.string().regex(/^v\d+\.\d+\.\d+$/),
 			}),
-			args: {
-				"skip-push": {
-					type: "boolean",
-					description: "Build the image but do not push",
-				},
-			},
+			args: { "skip-push": { type: "boolean", description: "Build the image but do not push" } },
 			run: async ({ $, env, args, log }) => {
 				const tag = `${env.CONTAINER_REGISTRY}/app:${env.RELEASE_VERSION}`;
 				await $`docker build -t ${tag} .`;
@@ -165,13 +114,9 @@ export default defineTasks(
 		deploy: {
 			group: "Release",
 			desc: "Pull and restart on the server",
-			modes: [
-				"prod",
-			],
+			modes: ["prod"],
 			protect: "prod",
-			env: [
-				"DEPLOY_HOST",
-			],
+			env: ["DEPLOY_HOST"],
 			run: async (ctx) => {
 				await using host = await ssh(ctx, `deploy@${ctx.env.DEPLOY_HOST}`);
 				await host.$`cd /srv/app && git pull --ff-only`;
@@ -179,10 +124,5 @@ export default defineTasks(
 			},
 		},
 	},
-	{
-		modes: [
-			"dev",
-			"prod",
-		],
-	},
+	{ modes: ["dev", "prod"] },
 );

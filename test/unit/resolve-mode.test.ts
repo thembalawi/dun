@@ -1,28 +1,15 @@
 import { afterEach, describe, expect, it } from "bun:test";
+
 import { resolveMode } from "~/cli/plan";
 import type { Project } from "~/core/model";
 
-const project = {
-	modes: [
-		"dev",
-		"prod",
-	],
-} as unknown as Project;
-const saved = {
-	nested: process.env.DUN_NESTED,
-	mode: process.env.DUN_MODE,
-};
+const project = { modes: ["dev", "prod"] } as unknown as Project;
+const saved = { nested: process.env.DUN_NESTED, mode: process.env.DUN_MODE };
 
 afterEach(() => {
 	for (const [key, value] of [
-		[
-			"DUN_NESTED",
-			saved.nested,
-		],
-		[
-			"DUN_MODE",
-			saved.mode,
-		],
+		["DUN_NESTED", saved.nested],
+		["DUN_MODE", saved.mode],
 	] as const) {
 		if (value === undefined) {
 			delete process.env[key];

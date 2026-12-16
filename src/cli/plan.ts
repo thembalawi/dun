@@ -15,13 +15,26 @@ import { loadProjectFromCwd } from "~/cli/load";
 import type { GlobalFlags } from "~/cli/parse";
 import { extractRunnerFlags } from "~/cli/parse";
 import { findTaskMatches } from "~/cli/resolve-task";
-import { applyDefaults, givenFlags, parseTaskArgs, renderTaskHelp, wantsTaskHelp } from "~/core/argspec";
+import {
+	applyDefaults,
+	givenFlags,
+	parseTaskArgs,
+	renderTaskHelp,
+	wantsTaskHelp,
+} from "~/core/argspec";
 import type { ResolvedEnv } from "~/core/envresolve";
 import { layerEnvFiles, resolveEnv, validateAll } from "~/core/envresolve";
 import { DunError } from "~/core/errors";
 import type { ChangedResult } from "~/core/gitaffected";
 import { detectChanged, selectAffected } from "~/core/gitaffected";
-import { applyConditions, applySteps, assertAcyclic, subgraphFor, topoOrder, trimSteps } from "~/core/graph";
+import {
+	applyConditions,
+	applySteps,
+	assertAcyclic,
+	subgraphFor,
+	topoOrder,
+	trimSteps,
+} from "~/core/graph";
 import { assertModesAllowed, assertReadonlyAllowed, confirmPlan } from "~/core/guard";
 import { dim, stderrLine } from "~/core/logger";
 import { secretsOf } from "~/core/mask";
@@ -66,22 +79,14 @@ export interface SharedRunState {
 }
 
 export type PlanResult =
-	| {
-			kind: "plan";
-			state: SharedRunState;
-			requested: Task[];
-			affected: AffectedInfo | undefined;
-	  }
+	| { kind: "plan"; state: SharedRunState; requested: Task[]; affected: AffectedInfo | undefined }
 	| {
 			/** `dun db` where `db` is a namespace: list its tasks. */
 			kind: "namespace";
 			project: Project;
 			namespace: string;
 	  }
-	| {
-			kind: "help";
-			text: string;
-	  }
+	| { kind: "help"; text: string }
 	| {
 			/** --affected dropped every requested task. */
 			kind: "nothing";
@@ -126,25 +131,16 @@ export function resolveWords(
 	project: Project,
 	words: readonly string[],
 	taskArgv: readonly string[],
-):
-	| {
-			names: string[];
-			targetArgv: string[];
-	  }
-	| {
-			namespace: string;
-	  } {
+): { names: string[]; targetArgv: string[] } | { namespace: string } {
 	const names: string[] = [];
-	for (let i = 0; i < words.length; ) {
+	for (let i = 0; i < words.length;) {
 		const word = words[i] as string;
 		const next = words[i + 1];
 		let name = word;
 		if (!knows(project, word) && isNamespaceName(project, word)) {
 			if (next === undefined) {
 				if (names.length === 0) {
-					return {
-						namespace: word,
-					};
+					return { namespace: word };
 				}
 			} else {
 				name = `${word}:${next}`;
@@ -155,21 +151,10 @@ export function resolveWords(
 		names.push(name);
 		const task = single(project, name);
 		if (task !== undefined && task.positional.length > 0) {
-			return {
-				names,
-				targetArgv: [
-					...words.slice(i),
-					...taskArgv,
-				],
-			};
+			return { names, targetArgv: [...words.slice(i), ...taskArgv] };
 		}
 	}
-	return {
-		names,
-		targetArgv: [
-			...taskArgv,
-		],
-	};
+	return { names, targetArgv: [...taskArgv] };
 }
 
 export function resolveRequested(project: Project, names: string[]): Task[] {
@@ -196,18 +181,12 @@ export function resolveRequested(project: Project, names: string[]): Task[] {
 		}
 		const hint = didYouMean(
 			name,
-			[
-				...project.tasks.values(),
-			]
-				.filter((t) => t.kind !== "hook")
-				.map((t) => t.name),
+			[...project.tasks.values()].filter((t) => t.kind !== "hook").map((t) => t.name),
 		);
 		throw new DunError(
 			"unknown-task",
 			`Unknown task "${name}".${hint === undefined ? "" : ` Did you mean "${hint}"?`} Run "dun" to list tasks.`,
-			{
-				task: name,
-			},
+			{ task: name },
 		);
 	}
 	return out;
@@ -227,7 +206,9 @@ export function resolveMode(project: Project, requested: string | undefined): st
 	if (requested === undefined) {
 		// A dun started by a task inherits the parent's mode, whose values it already carries.
 		const inherited = process.env.DUN_NESTED === "1" ? process.env.DUN_MODE : undefined;
-		return inherited !== undefined && project.modes.includes(inherited) ? inherited : (project.modes[0] as string);
+		return inherited !== undefined && project.modes.includes(inherited)
+			? inherited
+			: (project.modes[0] as string);
 	}
 	if (!project.modes.includes(requested)) {
 		throw new DunError("usage", `Unknown mode "${requested}". Modes: ${project.modes.join(", ")}.`);
@@ -252,9 +233,7 @@ export function prepareEnv(
 	envFor: (task: Task) => Record<string, string | undefined>;
 	secretsFor: (tasks: readonly Task[]) => string[];
 } {
-	const snapshot: Record<string, string | undefined> = {
-		...process.env,
-	};
+	const snapshot: Record<string, string | undefined> = { ...process.env };
 	if (mode !== "") {
 		snapshot.DUN_MODE = mode;
 		process.env.DUN_MODE = mode;
@@ -290,24 +269,14 @@ export function prepareEnv(
 				}
 			}
 		}
-		return [
-			...found,
-		].sort((a, b) => b.length - a.length);
+		return [...found].sort((a, b) => b.length - a.length);
 	};
-	return {
-		env,
-		envFor,
-		secretsFor,
-	};
+	return { env, envFor, secretsFor };
 }
 
 /** Build the full plan for one invocation. Throws usage/config errors before anything runs. */
 export async function preparePlan(
-	input: {
-		words: readonly string[];
-		taskArgv: readonly string[];
-		rest: readonly string[];
-	},
+	input: { words: readonly string[]; taskArgv: readonly string[]; rest: readonly string[] },
 	flags: GlobalFlags,
 	options: PlanOptions = {},
 ): Promise<PlanResult> {
@@ -318,16 +287,13 @@ export async function preparePlan(
 
 	const resolvedWords = resolveWords(loaded, input.words, input.taskArgv);
 	if ("namespace" in resolvedWords) {
-		return {
-			kind: "namespace",
-			project: loaded,
-			namespace: resolvedWords.namespace,
-		};
+		return { kind: "namespace", project: loaded, namespace: resolvedWords.namespace };
 	}
 	const requestedNames = resolvedWords.names;
 
 	// Runner flags may follow the task name unless the task claims that flag.
-	const firstTarget = requestedNames.length === 1 ? single(loaded, requestedNames[0] as string) : undefined;
+	const firstTarget =
+		requestedNames.length === 1 ? single(loaded, requestedNames[0] as string) : undefined;
 	const runner = extractRunnerFlags(
 		resolvedWords.targetArgv,
 		new Set(Object.keys(firstTarget?.args ?? {})),
@@ -354,10 +320,7 @@ export async function preparePlan(
 
 	const mode = resolveMode(loaded, runFlags.mode);
 	const { env, envFor, secretsFor } = prepareEnv(loaded, mode);
-	const project: Project = {
-		...loaded,
-		tasks: applyConditions(loaded.tasks, env.env),
-	};
+	const project: Project = { ...loaded, tasks: applyConditions(loaded.tasks, env.env) };
 
 	let requestedAll = resolveRequested(project, requestedNames);
 	if (options.dropPersistent === true) {
@@ -383,10 +346,7 @@ export async function preparePlan(
 	}
 	let target = requestedAll.length === 1 ? (requestedAll[0] as Task) : undefined;
 	if (target !== undefined && taskArgv.length > 0 && wantsTaskHelp(target, taskArgv)) {
-		return {
-			kind: "help",
-			text: renderTaskHelp(target),
-		};
+		return { kind: "help", text: renderTaskHelp(target) };
 	}
 	const targetArgs = target !== undefined ? await parseTaskArgs(target, taskArgv) : {};
 	const targetFlags = target !== undefined ? givenFlags(target, taskArgv) : [];
@@ -396,9 +356,7 @@ export async function preparePlan(
 	if (target !== undefined && (runFlags.from !== undefined || runFlags.until !== undefined)) {
 		target = trimSteps(target, runFlags.from, runFlags.until);
 		tasks.set(target.name, target);
-		requestedAll = [
-			target,
-		];
+		requestedAll = [target];
 	}
 
 	// Git-aware selection: keep only tasks affected vs the base rev.
@@ -413,13 +371,12 @@ export async function preparePlan(
 			dropped: selection.dropped.map((t) => t.name),
 		};
 		stderrLine(
-			dim(`affected vs ${changed.base}: running ${selection.kept.length} of ${requested.length} requested task(s)`),
+			dim(
+				`affected vs ${changed.base}: running ${selection.kept.length} of ${requested.length} requested task(s)`,
+			),
 		);
 		if (selection.kept.length === 0 && runFlags.dry === false) {
-			return {
-				kind: "nothing",
-				affected,
-			};
+			return { kind: "nothing", affected };
 		}
 		requested = selection.kept.map((t) => tasks.get(t.name) as Task);
 	}
@@ -445,9 +402,7 @@ export async function preparePlan(
 	assertModesAllowed(
 		[
 			...planned,
-			...[
-				...owedFinally,
-			]
+			...[...owedFinally]
 				.filter((name) => !subset.has(name))
 				.map((name) => planTasks.get(name) as Task),
 		],
@@ -469,10 +424,7 @@ export async function preparePlan(
 		requested,
 		affected,
 		state: {
-			project: {
-				...project,
-				tasks: planTasks,
-			},
+			project: { ...project, tasks: planTasks },
 			planned,
 			requestedNames: new Set(requested.map((t) => t.name)),
 			target,
@@ -480,9 +432,7 @@ export async function preparePlan(
 			targetFlags,
 			targetArgv: target !== undefined ? taskArgv : [],
 			defaultArgs,
-			rest: [
-				...input.rest,
-			],
+			rest: [...input.rest],
 			env,
 			envFor,
 			secrets: secretsFor(planned),
@@ -512,14 +462,8 @@ export async function planFinally(
 		if (owner.finally.length === 0) {
 			continue;
 		}
-		const closure = subgraphFor(tasks, [
-			owner.name,
-		]);
-		if (
-			![
-				...closure,
-			].some((name) => started.has(name))
-		) {
+		const closure = subgraphFor(tasks, [owner.name]);
+		if (![...closure].some((name) => started.has(name))) {
 			continue;
 		}
 		for (const name of owner.finally) {
@@ -532,11 +476,7 @@ export async function planFinally(
 		return undefined;
 	}
 	const subset = new Set(
-		[
-			...subgraphFor(tasks, [
-				...owed,
-			]),
-		].filter((name) => owed.has(name) || !succeeded.has(name)),
+		[...subgraphFor(tasks, [...owed])].filter((name) => owed.has(name) || !succeeded.has(name)),
 	);
 	const order = topoOrder(tasks, subset);
 	const planned = order.map((name) => tasks.get(name) as Task);

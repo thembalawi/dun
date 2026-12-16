@@ -37,9 +37,7 @@ export function parseEnvFile(text: string): Map<string, EnvFileEntry> {
 			}
 			if (closesQuote(raw, quote)) {
 				raw = raw.slice(1, raw.lastIndexOf(quote));
-				entries.set(key, {
-					value: quote === '"' ? unescapeDouble(raw) : raw,
-				});
+				entries.set(key, { value: quote === '"' ? unescapeDouble(raw) : raw });
 				continue;
 			}
 			// Unterminated quote — treat literally.
@@ -48,9 +46,7 @@ export function parseEnvFile(text: string): Map<string, EnvFileEntry> {
 		if (hash !== -1) {
 			raw = raw.slice(0, hash).trimEnd();
 		}
-		entries.set(key, {
-			value: raw,
-		});
+		entries.set(key, { value: raw });
 	}
 	return entries;
 }
@@ -77,10 +73,13 @@ function findUnquotedHash(raw: string): number {
  * literal `$`. Substituted text is not expanded again.
  */
 export function expandValue(value: string, lookup: (name: string) => string | undefined): string {
-	return value.replace(/\\\$|\$(?:\{([A-Za-z_][A-Za-z0-9_]*)\}|([A-Za-z_][A-Za-z0-9_]*))/g, (whole, braced, bare) => {
-		if (whole === "\\$") {
-			return "$";
-		}
-		return lookup((braced ?? bare) as string) ?? "";
-	});
+	return value.replace(
+		/\\\$|\$(?:\{([A-Za-z_][A-Za-z0-9_]*)\}|([A-Za-z_][A-Za-z0-9_]*))/g,
+		(whole, braced, bare) => {
+			if (whole === "\\$") {
+				return "$";
+			}
+			return lookup((braced ?? bare) as string) ?? "";
+		},
+	);
 }

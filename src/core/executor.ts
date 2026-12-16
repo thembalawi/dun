@@ -6,6 +6,7 @@
  */
 
 import { $ } from "bun";
+
 import { DunError } from "~/core/errors";
 import { makeExec, taskEnv } from "~/core/exec";
 import { dim, prefixColor, red, stderrLine, yellow } from "~/core/logger";
@@ -32,13 +33,18 @@ export interface CtxInputs {
 export function makeTaskShell(cwd: string, env: Record<string, string | undefined>): typeof $ {
 	const shellEnv = taskEnv(env, cwd);
 	const wrapper = ((strings: TemplateStringsArray, ...exprs: unknown[]) =>
-		($ as unknown as (s: TemplateStringsArray, ...e: unknown[]) => ReturnType<typeof $>)(strings, ...exprs)
+		($ as unknown as (s: TemplateStringsArray, ...e: unknown[]) => ReturnType<typeof $>)(
+			strings,
+			...exprs,
+		)
 			.cwd(cwd)
 			.env(shellEnv)) as typeof $;
 	for (const key of Object.getOwnPropertyNames($)) {
 		if (!(key in wrapper)) {
 			try {
-				(wrapper as unknown as Record<string, unknown>)[key] = ($ as unknown as Record<string, unknown>)[key];
+				(wrapper as unknown as Record<string, unknown>)[key] = (
+					$ as unknown as Record<string, unknown>
+				)[key];
 			} catch {
 				// non-writable static — ignore
 			}
@@ -93,9 +99,11 @@ export function normalizeOutput(task: Pick<Task, "name">, value: unknown): unkno
 		text = JSON.stringify(value);
 	} catch (error) {
 		const message = error instanceof Error ? error.message : String(error);
-		throw new DunError("task-failed", `Task "${task.name}" returned a non-JSON-serializable output: ${message}`, {
-			task: task.name,
-		});
+		throw new DunError(
+			"task-failed",
+			`Task "${task.name}" returned a non-JSON-serializable output: ${message}`,
+			{ task: task.name },
+		);
 	}
 	// Functions and symbols stringify to undefined — treat as "no output".
 	return text === undefined ? undefined : (JSON.parse(text) as unknown);

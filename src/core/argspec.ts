@@ -4,6 +4,7 @@
  */
 
 import { parseArgs } from "node:util";
+
 import { DunError } from "~/core/errors";
 import { bold, cyan, dim } from "~/core/logger";
 import type { ArgDef, ArgValues, Task } from "~/core/model";
@@ -12,24 +13,20 @@ import type { ArgSpec, StandardSchemaV1 } from "~/types";
 
 export function isStandardSchema(value: unknown): value is StandardSchemaV1 {
 	return (
-		typeof value === "object"
-		&& value !== null
-		&& "~standard" in value
-		&& typeof (value as StandardSchemaV1)["~standard"]?.validate === "function"
+		typeof value === "object" &&
+		value !== null &&
+		"~standard" in value &&
+		typeof (value as StandardSchemaV1)["~standard"]?.validate === "function"
 	);
 }
 
 /** A schema's JSON Schema (input side), via Standard JSON Schema when the library offers it. */
 export function jsonSchemaOf(schema: StandardSchemaV1): Record<string, unknown> | undefined {
 	const props = schema["~standard"] as {
-		jsonSchema?: {
-			input?: (options: { target: string }) => unknown;
-		};
+		jsonSchema?: { input?: (options: { target: string }) => unknown };
 	};
 	try {
-		const out = props.jsonSchema?.input?.({
-			target: "draft-2020-12",
-		});
+		const out = props.jsonSchema?.input?.({ target: "draft-2020-12" });
 		if (typeof out === "object" && out !== null) {
 			const { $schema: _drop, ...rest } = out as Record<string, unknown>;
 			return rest;
@@ -53,10 +50,7 @@ function jsonTypes(js: Record<string, unknown>): string[] {
 		} else if (Array.isArray(type)) {
 			out.push(...type.filter((t): t is string => typeof t === "string"));
 		}
-		for (const key of [
-			"anyOf",
-			"oneOf",
-		]) {
+		for (const key of ["anyOf", "oneOf"]) {
 			const list = record[key];
 			if (Array.isArray(list)) {
 				for (const item of list) {
@@ -74,10 +68,7 @@ function jsonChoices(js: Record<string, unknown>): string[] | undefined {
 	if (values !== undefined && values.length > 0 && values.every((v) => typeof v === "string")) {
 		return values;
 	}
-	for (const key of [
-		"anyOf",
-		"oneOf",
-	]) {
+	for (const key of ["anyOf", "oneOf"]) {
 		const list = js[key];
 		if (Array.isArray(list) && list.length > 0) {
 			const consts = list.map((item) => (item as Record<string, unknown> | null)?.const);
@@ -127,7 +118,10 @@ export function normalizeArgs(value: unknown, task: string): Record<string, ArgD
 		return {};
 	}
 	if (typeof value !== "object" || value === null) {
-		throw new DunError("config-invalid", `Task "${task}": "args" must be a record of flag specs or schemas.`);
+		throw new DunError(
+			"config-invalid",
+			`Task "${task}": "args" must be a record of flag specs or schemas.`,
+		);
 	}
 	const out: Record<string, ArgDef> = {};
 	for (const [flag, spec] of Object.entries(value as Record<string, unknown>)) {
@@ -143,13 +137,25 @@ export function normalizeArgs(value: unknown, task: string): Record<string, ArgD
 		}
 		const s = spec as ArgSpec;
 		if (s.type !== "string" && s.type !== "boolean") {
-			throw new DunError("config-invalid", `Task "${task}": arg "${flag}" has invalid type "${String(s.type)}".`);
+			throw new DunError(
+				"config-invalid",
+				`Task "${task}": arg "${flag}" has invalid type "${String(s.type)}".`,
+			);
 		}
 		if (s.short !== undefined && s.short.length !== 1) {
-			throw new DunError("config-invalid", `Task "${task}": arg "${flag}" short alias must be a single character.`);
+			throw new DunError(
+				"config-invalid",
+				`Task "${task}": arg "${flag}" short alias must be a single character.`,
+			);
 		}
-		if (s.choices !== undefined && (!Array.isArray(s.choices) || !s.choices.every((c) => typeof c === "string"))) {
-			throw new DunError("config-invalid", `Task "${task}": arg "${flag}" choices must be an array of strings.`);
+		if (
+			s.choices !== undefined &&
+			(!Array.isArray(s.choices) || !s.choices.every((c) => typeof c === "string"))
+		) {
+			throw new DunError(
+				"config-invalid",
+				`Task "${task}": arg "${flag}" choices must be an array of strings.`,
+			);
 		}
 		out[flag] = {
 			type: s.type,
@@ -194,16 +200,18 @@ function coerce(def: ArgDef, raw: unknown): unknown {
 	return raw;
 }
 
-async function validateArg(task: Task, flag: string, def: ArgDef, value: unknown): Promise<unknown> {
+async function validateArg(
+	task: Task,
+	flag: string,
+	def: ArgDef,
+	value: unknown,
+): Promise<unknown> {
 	if (def.schema === undefined) {
 		if (def.choices !== undefined && typeof value === "string" && !def.choices.includes(value)) {
 			throw new DunError(
 				"usage",
 				`Task "${task.name}": invalid value "${value}" for --${flag}. Expected one of: ${def.choices.join(", ")}.`,
-				{
-					task: task.name,
-					flag,
-				},
+				{ task: task.name, flag },
 			);
 		}
 		return value;
@@ -218,11 +226,7 @@ async function validateArg(task: Task, flag: string, def: ArgDef, value: unknown
 		value === undefined
 			? `Task "${task.name}" requires --${flag} (${message}). See "dun ${task.name} --help".`
 			: `Task "${task.name}": invalid value ${JSON.stringify(value)} for --${flag}: ${message}`,
-		{
-			task: task.name,
-			flag,
-			issues: result.issues.map((issue) => issue.message),
-		},
+		{ task: task.name, flag, issues: result.issues.map((issue) => issue.message) },
 	);
 }
 
@@ -243,10 +247,7 @@ export async function parseTaskArgs(task: Task, argv: readonly string[]): Promis
 		throw new DunError(
 			"usage",
 			`Task "${task.name}" requires ${missing.map((f) => `--${f}`).join(", ")}. See "dun ${task.name} --help".`,
-			{
-				task: task.name,
-				missing,
-			},
+			{ task: task.name, missing },
 		);
 	}
 	return out;
@@ -274,11 +275,7 @@ export function givenFlags(task: Task, argv: readonly string[]): string[] {
 			out.push(flag);
 			continue;
 		}
-		for (const value of Array.isArray(given)
-			? given
-			: [
-					given,
-				]) {
+		for (const value of Array.isArray(given) ? given : [given]) {
 			const text = String(value);
 			out.push(def.choices.includes(text) ? `${flag}=${text}` : flag);
 		}
@@ -290,25 +287,13 @@ export function givenFlags(task: Task, argv: readonly string[]): string[] {
 function rawTaskArgs(task: Task, argv: readonly string[]): Record<string, unknown> {
 	const options: Record<
 		string,
-		{
-			type: "string" | "boolean";
-			short?: string;
-			multiple?: boolean;
-		}
+		{ type: "string" | "boolean"; short?: string; multiple?: boolean }
 	> = {};
 	for (const [flag, def] of Object.entries(task.args)) {
 		options[flag] = {
 			type: def.type === "boolean" ? "boolean" : "string",
-			...(def.short !== undefined
-				? {
-						short: def.short,
-					}
-				: {}),
-			...(def.type === "array"
-				? {
-						multiple: true,
-					}
-				: {}),
+			...(def.short !== undefined ? { short: def.short } : {}),
+			...(def.type === "array" ? { multiple: true } : {}),
 		};
 	}
 
@@ -316,9 +301,7 @@ function rawTaskArgs(task: Task, argv: readonly string[]): Record<string, unknow
 	let positionals: string[];
 	try {
 		({ values, positionals } = parseArgs({
-			args: [
-				...argv,
-			],
+			args: [...argv],
 			options,
 			strict: true,
 			allowPositionals: task.positional.length > 0,
@@ -335,9 +318,7 @@ function rawTaskArgs(task: Task, argv: readonly string[]): Record<string, unknow
 				hint = ` Global flags go before the task name; see "dun --help".`;
 			}
 		}
-		throw new DunError("usage", `Task "${task.name}": ${message}${hint}`, {
-			task: task.name,
-		});
+		throw new DunError("usage", `Task "${task.name}": ${message}${hint}`, { task: task.name });
 	}
 
 	// Bare words fill the declared positional flags in order; an array flag in
@@ -348,25 +329,22 @@ function rawTaskArgs(task: Task, argv: readonly string[]): Record<string, unknow
 		const isLast = i === task.positional.length - 1;
 		const taken = def.type === "array" && isLast ? positionals.splice(0) : positionals.splice(0, 1);
 		if (values[flag] !== undefined && def.type !== "boolean") {
-			throw new DunError("usage", `Task "${task.name}": --${flag} was given both as a flag and as a bare word.`, {
-				task: task.name,
-			});
+			throw new DunError(
+				"usage",
+				`Task "${task.name}": --${flag} was given both as a flag and as a bare word.`,
+				{ task: task.name },
+			);
 		}
 		values[flag] =
 			def.type === "array"
-				? [
-						...((values[flag] as string[] | undefined) ?? []),
-						...taken,
-					]
+				? [...((values[flag] as string[] | undefined) ?? []), ...taken]
 				: taken[0];
 	}
 	if (positionals.length > 0) {
 		throw new DunError(
 			"usage",
 			`Task "${task.name}": unexpected argument "${positionals[0]}". It takes ${task.positional.length === 0 ? "no bare words" : `at most ${task.positional.map((p) => `<${p}>`).join(" ")}`}.`,
-			{
-				task: task.name,
-			},
+			{ task: task.name },
 		);
 	}
 	return values;
@@ -395,7 +373,9 @@ export async function applyDefaults(task: Task): Promise<ArgValues> {
 export function wantsTaskHelp(task: Task, argv: readonly string[]): boolean {
 	const claimsShortH = Object.values(task.args).some((def) => def.short === "h");
 	const claimsHelp = "help" in task.args;
-	return argv.some((token) => (token === "--help" && !claimsHelp) || (token === "-h" && !claimsShortH));
+	return argv.some(
+		(token) => (token === "--help" && !claimsHelp) || (token === "-h" && !claimsShortH),
+	);
 }
 
 export function usageLine(task: Task): string {
@@ -405,16 +385,9 @@ export function usageLine(task: Task): string {
 		return def?.required === true ? `<${name}>` : `[${name}]`;
 	});
 	const hasFlags = Object.keys(task.args).some((flag) => !task.positional.includes(flag));
-	return [
-		`dun ${task.name}`,
-		...positional,
-		...(hasFlags
-			? [
-					"[flags]",
-				]
-			: []),
-		"[-- args]",
-	].join(" ");
+	return [`dun ${task.name}`, ...positional, ...(hasFlags ? ["[flags]"] : []), "[-- args]"].join(
+		" ",
+	);
 }
 
 export function renderTaskHelp(task: Task): string {

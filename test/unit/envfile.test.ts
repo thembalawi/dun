@@ -1,16 +1,11 @@
 import { describe, expect, test } from "bun:test";
+
 import { expandValue, parseEnvFile } from "~/core/envfile";
 
 describe("parseEnvFile", () => {
 	test("basic pairs, comments, blank lines, export prefix", () => {
 		const entries = parseEnvFile(
-			[
-				"# comment",
-				"",
-				"A=1",
-				"export B=two",
-				"  C = spaced  ",
-			].join("\n"),
+			["# comment", "", "A=1", "export B=two", "  C = spaced  "].join("\n"),
 		);
 		expect(entries.get("A")?.value).toBe("1");
 		expect(entries.get("B")?.value).toBe("two");
@@ -45,11 +40,7 @@ describe("parseEnvFile", () => {
 });
 
 describe("expandValue", () => {
-	const lookup = (name: string) =>
-		({
-			HOME: "/home/u",
-			APP: "dun",
-		})[name];
+	const lookup = (name: string) => ({ HOME: "/home/u", APP: "dun" })[name];
 
 	test("dollar-var and dollar-brace-var", () => {
 		expect(expandValue("$APP at $HOME", lookup)).toBe("dun at /home/u");

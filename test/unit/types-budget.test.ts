@@ -19,10 +19,7 @@ const REPO = join(import.meta.dir, "..", "..");
 const TASKS = 200;
 
 /** Measured on Linux, Bun 1.4.5, TypeScript 6.0.3. */
-const BASELINE = {
-	instantiations: 438_840,
-	memoryKb: 387_000,
-};
+const BASELINE = { instantiations: 438_840, memoryKb: 387_000 };
 const LIMITS = {
 	instantiations: Math.ceil(BASELINE.instantiations * 1.5),
 	memoryKb: Math.ceil(BASELINE.memoryKb * 1.5),
@@ -30,10 +27,7 @@ const LIMITS = {
 
 const scratch = mkdtempSync(join(tmpdir(), "dun-types-budget-"));
 afterAll(() => {
-	rmSync(scratch, {
-		recursive: true,
-		force: true,
-	});
+	rmSync(scratch, { recursive: true, force: true });
 });
 
 /** One task per shape, cycling, each depending on earlier tasks so the name checks have work to do. */
@@ -91,24 +85,14 @@ function tsconfig(): string {
 	return JSON.stringify({
 		extends: `${repo}/tsconfig.json`,
 		compilerOptions: {
-			typeRoots: [
-				`${repo}/node_modules/@types`,
-			],
+			typeRoots: [`${repo}/node_modules/@types`],
 			paths: {
-				"~/*": [
-					`${repo}/src/*`,
-				],
-				"@mbalawi/dun": [
-					`${repo}/src/index.ts`,
-				],
-				zod: [
-					`${repo}/node_modules/zod`,
-				],
+				"~/*": [`${repo}/src/*`],
+				"@mbalawi/dun": [`${repo}/src/index.ts`],
+				zod: [`${repo}/node_modules/zod`],
 			},
 		},
-		include: [
-			"do.ts",
-		],
+		include: ["do.ts"],
 		exclude: [],
 	});
 }
@@ -136,11 +120,7 @@ describe("type budget", () => {
 					scratch,
 					"--extendedDiagnostics",
 				],
-				{
-					cwd: scratch,
-					stdout: "pipe",
-					stderr: "pipe",
-				},
+				{ cwd: scratch, stdout: "pipe", stderr: "pipe" },
 			);
 			const [stdout, stderr, code] = await Promise.all([
 				new Response(proc.stdout).text(),
@@ -157,8 +137,6 @@ describe("type budget", () => {
 			expect(instantiations).toBeLessThanOrEqual(LIMITS.instantiations);
 			expect(memoryKb).toBeLessThanOrEqual(LIMITS.memoryKb);
 		},
-		{
-			timeout: 120_000,
-		},
+		{ timeout: 120_000 },
 	);
 });

@@ -7,12 +7,13 @@
 
 import { mkdirSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
+
 import { reference } from "~/cli/help";
 
 const out =
-	process.argv[2] !== undefined ? resolve(process.argv[2]) : join(import.meta.dir, "..", "dist", "reference.json");
-mkdirSync(dirname(out), {
-	recursive: true,
-});
+	process.argv[2] !== undefined
+		? resolve(process.argv[2])
+		: join(import.meta.dir, "..", "dist", "reference.json");
+mkdirSync(dirname(out), { recursive: true });
 await Bun.write(out, `${JSON.stringify(reference(), null, "\t")}\n`);
 console.log(`wrote ${out}`);

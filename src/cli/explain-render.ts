@@ -32,9 +32,7 @@ export function reasonText(reason: MissReason): string {
 			return `mode changed (${reason.previous || "none"} -> ${reason.current || "none"})`;
 		case "env-changed":
 			return reason.keys !== undefined && reason.keys.length > 0
-				? `env changed (${truncatedList([
-						...reason.keys,
-					])})`
+				? `env changed (${truncatedList([...reason.keys])})`
 				: "env changed";
 		case "args-changed":
 			return "args changed";

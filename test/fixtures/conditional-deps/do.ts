@@ -9,34 +9,21 @@ export default defineTasks({
 	},
 	gated: {
 		desc: "Depends on base only when RUN_BASE is truthy",
-		deps: [
-			{
-				task: "base",
-				if: "RUN_BASE",
-			},
-		],
+		deps: [{ task: "base", if: "RUN_BASE" }],
 		run: () => {
 			console.log("GATED RAN");
 		},
 	},
 	pred: {
 		desc: "Predicate condition",
-		deps: [
-			{
-				task: "base",
-				if: (env) => env.PRED_ON === "yes",
-			},
-		],
+		deps: [{ task: "base", if: (env) => env.PRED_ON === "yes" }],
 		run: () => {
 			console.log("PRED RAN");
 		},
 	},
 	soft: {
 		desc: "Optional dep on a task that does not exist",
-		deps: [
-			"base",
-			optional("missing-task"),
-		],
+		deps: ["base", optional("missing-task")],
 		run: () => {
 			console.log("SOFT RAN");
 		},

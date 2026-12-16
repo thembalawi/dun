@@ -3,16 +3,14 @@
 import { describe, expect, test } from "bun:test";
 import { existsSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+
 import { copyFixture, runCli } from "./helpers";
 
 describe("prune --docker", () => {
 	test("copies package.json files and the lockfile", async () => {
 		const dir = copyFixture("scripts-ws");
 		writeFileSync(join(dir, "bun.lock"), "{}\n");
-		const r = await runCli(dir, [
-			"prune",
-			"--docker",
-		]);
+		const r = await runCli(dir, ["prune", "--docker"]);
 		expect(r.exitCode).toBe(0);
 		for (const rel of [
 			"package.json",

@@ -15,17 +15,15 @@
 
 import { type Dirent, existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, isAbsolute, join, relative, resolve } from "node:path";
+
 import { Glob } from "bun";
+
 import { DunError } from "~/core/errors";
 import { EXCLUDED_DIRS } from "~/core/globs";
 
 interface PackageJson {
 	name?: string;
-	workspaces?:
-		| string[]
-		| {
-				packages?: string[];
-		  };
+	workspaces?: string[] | { packages?: string[] };
 	dependencies?: Record<string, string>;
 	devDependencies?: Record<string, string>;
 	peerDependencies?: Record<string, string>;
@@ -61,7 +59,9 @@ function readPkg(path: string): PackageJson | undefined {
 export function workspacePatternsOf(pkg: unknown): string[] | undefined {
 	const raw = (pkg as PackageJson | null | undefined)?.workspaces;
 	const patterns = Array.isArray(raw) ? raw : raw?.packages;
-	return Array.isArray(patterns) && patterns.every((p) => typeof p === "string") ? patterns : undefined;
+	return Array.isArray(patterns) && patterns.every((p) => typeof p === "string")
+		? patterns
+		: undefined;
 }
 
 /** Nearest ancestor (including startDir) whose package.json declares workspaces. */
@@ -70,10 +70,7 @@ export function findWorkspaceRoot(startDir: string): WorkspaceRoot | undefined {
 	for (;;) {
 		const patterns = workspacePatternsOf(readPkg(join(dir, "package.json")));
 		if (patterns !== undefined) {
-			return {
-				rootDir: dir,
-				patterns,
-			};
+			return { rootDir: dir, patterns };
 		}
 		const parent = dirname(dir);
 		if (parent === dir) {
@@ -125,9 +122,7 @@ export function* matchDirs(rootDir: string, rawPattern: string): Generator<strin
 	const walk = function* (rel: string): Generator<string> {
 		let entries: Dirent[];
 		try {
-			entries = readdirSync(join(rootDir, rel), {
-				withFileTypes: true,
-			});
+			entries = readdirSync(join(rootDir, rel), { withFileTypes: true });
 		} catch {
 			return;
 		}
@@ -136,7 +131,10 @@ export function* matchDirs(rootDir: string, rawPattern: string): Generator<strin
 				continue;
 			}
 			const name = entry.name;
-			if ((EXCLUDED_DIRS.includes(name) && !segments.includes(name)) || (!allowDot && name.startsWith("."))) {
+			if (
+				(EXCLUDED_DIRS.includes(name) && !segments.includes(name)) ||
+				(!allowDot && name.startsWith("."))
+			) {
 				continue;
 			}
 			const child = rel === "" ? name : `${rel}/${name}`;
@@ -153,7 +151,9 @@ export function* matchDirs(rootDir: string, rawPattern: string): Generator<strin
 
 export async function enumerateMembers(root: WorkspaceRoot): Promise<WorkspaceMember[]> {
 	const dirs = new Set<string>();
-	const exclusions = root.patterns.filter((p) => p.startsWith("!")).map((p) => new Glob(cleanPattern(p.slice(1))));
+	const exclusions = root.patterns
+		.filter((p) => p.startsWith("!"))
+		.map((p) => new Glob(cleanPattern(p.slice(1))));
 	for (const pattern of root.patterns) {
 		if (pattern.startsWith("!")) {
 			continue;
@@ -170,9 +170,7 @@ export async function enumerateMembers(root: WorkspaceRoot): Promise<WorkspaceMe
 	}
 
 	const members: WorkspaceMember[] = [];
-	for (const dir of [
-		...dirs,
-	].sort()) {
+	for (const dir of [...dirs].sort()) {
 		const pkg = readPkg(join(dir, "package.json"));
 		if (pkg?.name === undefined) {
 			continue;
@@ -180,11 +178,7 @@ export async function enumerateMembers(root: WorkspaceRoot): Promise<WorkspaceMe
 		members.push({
 			name: pkg.name,
 			dir,
-			deps: Object.keys({
-				...pkg.dependencies,
-				...pkg.devDependencies,
-				...pkg.peerDependencies,
-			}),
+			deps: Object.keys({ ...pkg.dependencies, ...pkg.devDependencies, ...pkg.peerDependencies }),
 		});
 	}
 	// Keep only workspace-internal deps.
@@ -203,12 +197,7 @@ export function applyFilters(
 	if (filters.length === 0) {
 		return members;
 	}
-	const byName = new Map(
-		members.map((m) => [
-			m.name,
-			m,
-		]),
-	);
+	const byName = new Map(members.map((m) => [m.name, m]));
 	const dependentsOf = new Map<string, Set<string>>();
 	for (const member of members) {
 		for (const dep of member.deps) {

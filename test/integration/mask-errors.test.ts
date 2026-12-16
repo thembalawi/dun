@@ -8,6 +8,7 @@
 import { afterAll, describe, expect, test } from "bun:test";
 import { readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
+
 import { expectExit, runCli, tempProject } from "./helpers";
 
 const SSH = join(import.meta.dir, "..", "..", "src", "ssh.ts").replaceAll("\\", "/");
@@ -36,19 +37,10 @@ export default defineTasks({
 });
 
 afterAll(() => {
-	rmSync(dir, {
-		recursive: true,
-		force: true,
-	});
+	rmSync(dir, { recursive: true, force: true });
 });
 
-const SSH_ENV = {
-	DUN_SSH: JSON.stringify([
-		process.execPath,
-		FAKE,
-	]),
-	FAKE_EXIT: "3",
-};
+const SSH_ENV = { DUN_SSH: JSON.stringify([process.execPath, FAKE]), FAKE_EXIT: "3" };
 
 /** Everything a person or a log sees, without GitHub's own `::add-mask::` commands (they must name the secret). */
 function seen(...texts: string[]): string {
@@ -60,18 +52,9 @@ function seen(...texts: string[]): string {
 }
 
 describe("masked task errors", () => {
-	for (const task of [
-		"boom",
-		"remote",
-	]) {
+	for (const task of ["boom", "remote"]) {
 		test(`${task}: status line and final error`, async () => {
-			const r = await runCli(
-				dir,
-				[
-					task,
-				],
-				SSH_ENV,
-			);
+			const r = await runCli(dir, [task], SSH_ENV);
 			expectExit(r, 1);
 			expect(r.stderr).toContain(`✗ ${task}`);
 			expect(r.stderr).toContain("***");
@@ -79,31 +62,12 @@ describe("masked task errors", () => {
 		});
 
 		test(`${task}: --json report and JSON error`, async () => {
-			const r = await runCli(
-				dir,
-				[
-					"--json",
-					task,
-				],
-				SSH_ENV,
-			);
+			const r = await runCli(dir, ["--json", task], SSH_ENV);
 			expectExit(r, 1);
-			const report = JSON.parse(r.stdout) as {
-				tasks: {
-					name: string;
-					error?: string;
-				}[];
-			};
+			const report = JSON.parse(r.stdout) as { tasks: { name: string; error?: string }[] };
 			expect(report.tasks.find((t) => t.name === task)?.error).toContain("***");
 			const jsonError = JSON.parse(r.stderr.trim().split("\n").at(-1) as string) as {
-				error: {
-					message: string;
-					detail: {
-						failed: {
-							error: string;
-						}[];
-					};
-				};
+				error: { message: string; detail: { failed: { error: string }[] } };
 			};
 			expect(jsonError.error.detail.failed[0]?.error).toContain("***");
 			expect(seen(r.stdout, r.stderr)).not.toContain(SECRET);
@@ -111,19 +75,11 @@ describe("masked task errors", () => {
 
 		test(`${task}: CI annotations and step summary`, async () => {
 			const summary = join(dir, `summary-${task}.md`);
-			const r = await runCli(
-				dir,
-				[
-					"ci",
-					task,
-					"--all",
-				],
-				{
-					...SSH_ENV,
-					GITHUB_ACTIONS: "true",
-					GITHUB_STEP_SUMMARY: summary,
-				},
-			);
+			const r = await runCli(dir, ["ci", task, "--all"], {
+				...SSH_ENV,
+				GITHUB_ACTIONS: "true",
+				GITHUB_STEP_SUMMARY: summary,
+			});
 			expectExit(r, 1);
 			expect(r.stdout).toContain(`::error title=dun%3A ${task} failed::`);
 			expect(seen(r.stdout, r.stderr, readFileSync(summary, "utf8"))).not.toContain(SECRET);
@@ -131,15 +87,7 @@ describe("masked task errors", () => {
 	}
 
 	test("DUN_NO_MASK=1 shows the error as it is", async () => {
-		const r = await runCli(
-			dir,
-			[
-				"boom",
-			],
-			{
-				DUN_NO_MASK: "1",
-			},
-		);
+		const r = await runCli(dir, ["boom"], { DUN_NO_MASK: "1" });
 		expectExit(r, 1);
 		expect(r.stderr).toContain(`login refused for ${SECRET}`);
 	});

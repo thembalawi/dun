@@ -6,6 +6,7 @@
  */
 
 import { relative } from "node:path";
+
 import type { GlobalFlags } from "~/cli/parse";
 import { makeStart, onStopSignals, type SharedRunState } from "~/cli/run";
 import { EXIT } from "~/core/errors";
@@ -34,11 +35,7 @@ export async function runWatch(state: SharedRunState, flags: GlobalFlags): Promi
 		flags.outputLogs,
 		state.planned.map((t) => t.name),
 		process.stdout,
-		maskingEnabled()
-			? {
-					mask: createMasker(state.secrets),
-				}
-			: {},
+		maskingEnabled() ? { mask: createMasker(state.secrets) } : {},
 	);
 
 	const servicesLifecycle = new Lifecycle();
@@ -52,28 +49,16 @@ export async function runWatch(state: SharedRunState, flags: GlobalFlags): Promi
 		if (globs.length === 0) {
 			continue;
 		}
-		watched.push({
-			task,
-			set: compile(globs),
-		});
+		watched.push({ task, set: compile(globs) });
 		for (const root of staticRoots(globs)) {
 			const absRoot = root === "." ? task.cwd : `${task.cwd}/${root}`;
 			// Merge only same-base targets: patterns are cwd-relative, so folding
 			// them into a target with a different base breaks the poll backend.
 			const existing = targets.find((t) => t.root === absRoot && t.base === task.cwd);
 			if (existing) {
-				existing.patterns = [
-					...new Set([
-						...existing.patterns,
-						...globs,
-					]),
-				];
+				existing.patterns = [...new Set([...existing.patterns, ...globs])];
 			} else {
-				targets.push({
-					root: absRoot,
-					base: task.cwd,
-					patterns: globs,
-				});
+				targets.push({ root: absRoot, base: task.cwd, patterns: globs });
 			}
 		}
 	}
@@ -131,12 +116,7 @@ export async function runWatch(state: SharedRunState, flags: GlobalFlags): Promi
 	let interrupted = false;
 	let wake: (() => void) | undefined;
 
-	const byName = new Map(
-		state.planned.map((t) => [
-			t.name,
-			t,
-		]),
-	);
+	const byName = new Map(state.planned.map((t) => [t.name, t]));
 	const runNames = async (names: readonly string[]): Promise<void> => {
 		running = true;
 		currentLifecycle = new Lifecycle();
@@ -238,10 +218,7 @@ export async function runWatch(state: SharedRunState, flags: GlobalFlags): Promi
 	} finally {
 		watcher.close();
 		offSignals();
-		await Promise.all([
-			currentLifecycle?.shutdown(),
-			servicesLifecycle.shutdown(),
-		]);
+		await Promise.all([currentLifecycle?.shutdown(), servicesLifecycle.shutdown()]);
 	}
 	return EXIT.ok;
 }

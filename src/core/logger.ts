@@ -55,13 +55,7 @@ export const magenta = style(35, 39);
 export const cyan = style(36, 39);
 
 /** Stable per-name prefix colors for multiplexed output. */
-const PREFIX_STYLES = [
-	cyan,
-	magenta,
-	green,
-	yellow,
-	blue,
-] as const;
+const PREFIX_STYLES = [cyan, magenta, green, yellow, blue] as const;
 
 export function prefixColor(name: string): (text: string) => string {
 	let hash = 0;
@@ -80,14 +74,7 @@ export function prefixColor(name: string): (text: string) => string {
  * `--color=never` and break the JSON error line.
  */
 export function stderrLine(...args: unknown[]): void {
-	process.stderr.write(
-		`${formatWithOptions(
-			{
-				colors: colorEnabled,
-			},
-			...args,
-		)}\n`,
-	);
+	process.stderr.write(`${formatWithOptions({ colors: colorEnabled }, ...args)}\n`);
 }
 
 /** Debug logging, gated by DUN_LOG=debug. stderr only. */

@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { existsSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
+
 import { CLI, cliEnv, copyFixture, runCli, tempProject } from "./helpers";
 
 const READY_FIXTURE = copyFixture("ready");
@@ -14,24 +15,12 @@ interface Session {
 }
 
 function startSession(dir: string, args: string[], env?: Record<string, string>): Session {
-	const proc = Bun.spawn(
-		[
-			process.execPath,
-			CLI,
-			"--color=never",
-			...args,
-		],
-		{
-			cwd: dir,
-			stdout: "pipe",
-			stderr: "pipe",
-			env: {
-				...cliEnv(),
-				NO_COLOR: "1",
-				...env,
-			},
-		},
-	);
+	const proc = Bun.spawn([process.execPath, CLI, "--color=never", ...args], {
+		cwd: dir,
+		stdout: "pipe",
+		stderr: "pipe",
+		env: { ...cliEnv(), NO_COLOR: "1", ...env },
+	});
 	let out = "";
 	const collect = async (stream: ReadableStream<Uint8Array>): Promise<void> => {
 		for await (const chunk of stream) {
@@ -60,13 +49,7 @@ function startSession(dir: string, args: string[], env?: Record<string, string>)
 
 /** Grab an OS-assigned free port, then release it for the fixture to claim. */
 async function freePort(): Promise<number> {
-	const server = Bun.listen({
-		hostname: "127.0.0.1",
-		port: 0,
-		socket: {
-			data() {},
-		},
-	});
+	const server = Bun.listen({ hostname: "127.0.0.1", port: 0, socket: { data() {} } });
 	const port = server.port;
 	server.stop(true);
 	return port;
@@ -75,10 +58,7 @@ async function freePort(): Promise<number> {
 describe("service readiness", () => {
 	test("log probe: dependent starts only after the ready line", async () => {
 		// Stream order: grouped output would hold the service's lines until it exits.
-		const session = startSession(READY_FIXTURE, [
-			"--log-order=stream",
-			"uses:log",
-		]);
+		const session = startSession(READY_FIXTURE, ["--log-order=stream", "uses:log"]);
 		try {
 			await session.waitFor("LOG DEPENDENT RAN", 20_000);
 			expect(session.output()).toContain("SVC READY");
@@ -91,15 +71,7 @@ describe("service readiness", () => {
 
 	test("port probe: dependent waits for the TCP listener", async () => {
 		const port = await freePort();
-		const session = startSession(
-			READY_FIXTURE,
-			[
-				"uses:port",
-			],
-			{
-				DUN_TEST_PORT: String(port),
-			},
-		);
+		const session = startSession(READY_FIXTURE, ["uses:port"], { DUN_TEST_PORT: String(port) });
 		try {
 			await session.waitFor("PORT DEPENDENT RAN", 20_000);
 		} finally {
@@ -109,15 +81,9 @@ describe("service readiness", () => {
 
 	test("url probe: dependent waits for a 2xx response", async () => {
 		const port = await freePort();
-		const session = startSession(
-			READY_FIXTURE,
-			[
-				"uses:url",
-			],
-			{
-				DUN_TEST_URL: `http://127.0.0.1:${port}/health`,
-			},
-		);
+		const session = startSession(READY_FIXTURE, ["uses:url"], {
+			DUN_TEST_URL: `http://127.0.0.1:${port}/health`,
+		});
 		try {
 			await session.waitFor("URL DEPENDENT RAN", 20_000);
 		} finally {
@@ -127,9 +93,7 @@ describe("service readiness", () => {
 
 	test("probe timeout fails the service and skips dependents", async () => {
 		const startedAt = Date.now();
-		const result = await runCli(READY_FIXTURE, [
-			"uses:never",
-		]);
+		const result = await runCli(READY_FIXTURE, ["uses:never"]);
 		expect(result.exitCode).toBe(1);
 		expect(result.stderr).toContain("not ready after 600ms");
 		expect(result.stdout).not.toContain("NEVER DEPENDENT RAN");
@@ -138,9 +102,7 @@ describe("service readiness", () => {
 	}, 30_000);
 
 	test("ready on a non-persistent task is a config error", async () => {
-		const result = await runCli(INVALID_READY_FIXTURE, [
-			"notaservice",
-		]);
+		const result = await runCli(INVALID_READY_FIXTURE, ["notaservice"]);
 		expect(result.exitCode).toBe(3);
 		expect(result.stderr).toContain("persistent");
 	});
@@ -149,9 +111,7 @@ describe("service readiness", () => {
 describe("retry", () => {
 	test("succeeds on attempt 3 and caches; next run is a hit", async () => {
 		const dir = copyFixture("retry");
-		const result = await runCli(dir, [
-			"flaky",
-		]);
+		const result = await runCli(dir, ["flaky"]);
 		expect(result.exitCode).toBe(0);
 		expect(result.stdout).toContain("FLAKY attempt=1");
 		expect(result.stdout).toContain("FLAKY attempt=2");
@@ -159,9 +119,7 @@ describe("retry", () => {
 		expect(result.stderr).toContain("retrying");
 		expect(result.stderr).toContain("3 attempts");
 
-		const second = await runCli(dir, [
-			"flaky",
-		]);
+		const second = await runCli(dir, ["flaky"]);
 		expect(second.stderr).toContain("(cached)");
 		// A hit replays the log of the attempt that succeeded, nothing else.
 		expect(second.stdout).toContain("FLAKY attempt=3");
@@ -170,10 +128,7 @@ describe("retry", () => {
 
 	test("retry works identically in the piped profile (--isolate)", async () => {
 		const dir = copyFixture("retry");
-		const result = await runCli(dir, [
-			"--isolate",
-			"flaky",
-		]);
+		const result = await runCli(dir, ["--isolate", "flaky"]);
 		expect(result.exitCode).toBe(0);
 		expect(result.stdout).toContain("FLAKY attempt=3");
 		expect(result.stderr).toContain("3 attempts");
@@ -181,9 +136,7 @@ describe("retry", () => {
 
 	test("exhausted retries fail with the final error", async () => {
 		const dir = copyFixture("retry");
-		const result = await runCli(dir, [
-			"hopeless",
-		]);
+		const result = await runCli(dir, ["hopeless"]);
 		expect(result.exitCode).toBe(1);
 		expect(result.stdout).toContain("HOPELESS attempt=2");
 		expect(result.stdout).not.toContain("HOPELESS attempt=3");
@@ -193,10 +146,7 @@ describe("retry", () => {
 	test("fail-fast abort cancels a pending retry delay", async () => {
 		const dir = copyFixture("retry");
 		const startedAt = Date.now();
-		const result = await runCli(dir, [
-			"slow-retry",
-			"quick-fail",
-		]);
+		const result = await runCli(dir, ["slow-retry", "quick-fail"]);
 		expect(result.exitCode).toBe(1);
 		// slow-retry's 5s delay must be cancelled by quick-fail's fail-fast.
 		expect(Date.now() - startedAt).toBeLessThan(4500);
@@ -208,9 +158,7 @@ describe("retry", () => {
 describe("timeout", () => {
 	test("a plain run: the task fails after its budget", async () => {
 		const startedAt = Date.now();
-		const result = await runCli(TIMEOUT_FIXTURE, [
-			"slow",
-		]);
+		const result = await runCli(TIMEOUT_FIXTURE, ["slow"]);
 		expect(result.exitCode).toBe(1);
 		expect(result.stderr).toContain("timed out after 300ms");
 		expect(result.stdout).not.toContain("SLOW FINISHED");
@@ -218,18 +166,13 @@ describe("timeout", () => {
 	}, 20_000);
 
 	test("same semantics under --isolate", async () => {
-		const result = await runCli(TIMEOUT_FIXTURE, [
-			"--isolate",
-			"slow",
-		]);
+		const result = await runCli(TIMEOUT_FIXTURE, ["--isolate", "slow"]);
 		expect(result.exitCode).toBe(1);
 		expect(result.stderr).toContain("timed out after 300ms");
 	}, 20_000);
 
 	test("a task inside its budget passes", async () => {
-		const result = await runCli(TIMEOUT_FIXTURE, [
-			"quick",
-		]);
+		const result = await runCli(TIMEOUT_FIXTURE, ["quick"]);
 		expect(result.exitCode).toBe(0);
 		expect(result.stdout).toContain("QUICK DONE");
 	});
@@ -271,14 +214,8 @@ function treePids(dir: string): number[] {
 	if (!existsSync(file)) {
 		throw new Error("the task never wrote pids.json — it did not start before the timeout");
 	}
-	const pids = JSON.parse(readFileSync(file, "utf8")) as {
-		parent: number;
-		child: number;
-	};
-	return [
-		pids.parent,
-		pids.child,
-	];
+	const pids = JSON.parse(readFileSync(file, "utf8")) as { parent: number; child: number };
+	return [pids.parent, pids.child];
 }
 
 /** Poll until no pid is alive (true), or give up after `ms` (false). */
@@ -316,19 +253,14 @@ describe("a stopped task leaves no process behind", () => {
 		const dir = treeProject(`tree: { timeoutMs: 2000, run: "bun tree.ts" },`);
 		let pids: number[] = [];
 		try {
-			const result = await runCli(dir, [
-				"tree",
-			]);
+			const result = await runCli(dir, ["tree"]);
 			expect(result.exitCode).toBe(1);
 			expect(result.stderr).toContain("timed out after 2000ms");
 			pids = treePids(dir);
 			expect(await allGone(pids, 5000)).toBe(true);
 		} finally {
 			reap(pids);
-			rmSync(dir, {
-				recursive: true,
-				force: true,
-			});
+			rmSync(dir, { recursive: true, force: true });
 		}
 	}, 30_000);
 
@@ -337,9 +269,7 @@ describe("a stopped task leaves no process behind", () => {
 		let pids: number[] = [];
 		try {
 			const startedAt = Date.now();
-			const result = await runCli(dir, [
-				"tree",
-			]);
+			const result = await runCli(dir, ["tree"]);
 			expect(result.exitCode).toBe(1);
 			pids = treePids(dir);
 			expect(await allGone(pids, 5000)).toBe(true);
@@ -347,30 +277,24 @@ describe("a stopped task leaves no process behind", () => {
 			expect(Date.now() - startedAt).toBeLessThan(15_000);
 		} finally {
 			reap(pids);
-			rmSync(dir, {
-				recursive: true,
-				force: true,
-			});
+			rmSync(dir, { recursive: true, force: true });
 		}
 	}, 30_000);
 
 	test("a timed-out function task: the shell command it started is gone", async () => {
-		const dir = treeProject(`tree: { timeoutMs: 2000, run: async ({ $ }) => { await $\`bun tree.ts stubborn\`; } },`);
+		const dir = treeProject(
+			`tree: { timeoutMs: 2000, run: async ({ $ }) => { await $\`bun tree.ts stubborn\`; } },`,
+		);
 		let pids: number[] = [];
 		try {
-			const result = await runCli(dir, [
-				"tree",
-			]);
+			const result = await runCli(dir, ["tree"]);
 			expect(result.exitCode).toBe(1);
 			expect(result.stderr).toContain("timed out after 2000ms");
 			pids = treePids(dir);
 			expect(await allGone(pids, 5000)).toBe(true);
 		} finally {
 			reap(pids);
-			rmSync(dir, {
-				recursive: true,
-				force: true,
-			});
+			rmSync(dir, { recursive: true, force: true });
 		}
 	}, 30_000);
 
@@ -384,18 +308,13 @@ describe("a stopped task leaves no process behind", () => {
 			);
 			let pids: number[] = [];
 			try {
-				const result = await runCli(dir, [
-					"tree",
-				]);
+				const result = await runCli(dir, ["tree"]);
 				expect(result.exitCode).toBe(1);
 				pids = treePids(dir);
 				expect(await allGone(pids, 5000)).toBe(true);
 			} finally {
 				reap(pids);
-				rmSync(dir, {
-					recursive: true,
-					force: true,
-				});
+				rmSync(dir, { recursive: true, force: true });
 			}
 		},
 		30_000,
@@ -408,24 +327,12 @@ describe("a stopped task leaves no process behind", () => {
 			const dir = treeProject(`a: "bun tree.ts",\nb: "bun -e \\"setInterval(() => {}, 1000)\\"",`);
 			let pids: number[] = [];
 			try {
-				const proc = Bun.spawn(
-					[
-						process.execPath,
-						CLI,
-						"--color=never",
-						"a",
-						"b",
-					],
-					{
-						cwd: dir,
-						stdout: "pipe",
-						stderr: "pipe",
-						env: {
-							...cliEnv(),
-							NO_COLOR: "1",
-						},
-					},
-				);
+				const proc = Bun.spawn([process.execPath, CLI, "--color=never", "a", "b"], {
+					cwd: dir,
+					stdout: "pipe",
+					stderr: "pipe",
+					env: { ...cliEnv(), NO_COLOR: "1" },
+				});
 				const deadline = Date.now() + 10_000;
 				while (!existsSync(join(dir, "pids.json")) && Date.now() < deadline) {
 					await Bun.sleep(50);
@@ -436,10 +343,7 @@ describe("a stopped task leaves no process behind", () => {
 				expect(await allGone(pids, 5000)).toBe(true);
 			} finally {
 				reap(pids);
-				rmSync(dir, {
-					recursive: true,
-					force: true,
-				});
+				rmSync(dir, { recursive: true, force: true });
 			}
 		},
 		30_000,
@@ -452,25 +356,13 @@ describe("a stopped task leaves no process behind", () => {
 			const dir = treeProject(`tree: "bun tree.ts",`);
 			let pids: number[] = [];
 			try {
-				const proc = Bun.spawn(
-					[
-						process.execPath,
-						CLI,
-						"--color=never",
-						"tree",
-					],
-					{
-						cwd: dir,
-						stdout: "pipe",
-						stderr: "pipe",
-						detached: true,
-						env: {
-							...cliEnv(),
-							NO_COLOR: "1",
-							DUN_ASSUME_TTY: "1",
-						},
-					},
-				);
+				const proc = Bun.spawn([process.execPath, CLI, "--color=never", "tree"], {
+					cwd: dir,
+					stdout: "pipe",
+					stderr: "pipe",
+					detached: true,
+					env: { ...cliEnv(), NO_COLOR: "1", DUN_ASSUME_TTY: "1" },
+				});
 				const deadline = Date.now() + 10_000;
 				while (!existsSync(join(dir, "pids.json")) && Date.now() < deadline) {
 					await Bun.sleep(50);
@@ -485,10 +377,7 @@ describe("a stopped task leaves no process behind", () => {
 				expect(await allGone(pids, 5000)).toBe(true);
 			} finally {
 				reap(pids);
-				rmSync(dir, {
-					recursive: true,
-					force: true,
-				});
+				rmSync(dir, { recursive: true, force: true });
 			}
 		},
 		30_000,

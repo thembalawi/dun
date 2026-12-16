@@ -1,6 +1,7 @@
 /** A small in-memory project for the usage unit tests. */
 
 import { join } from "node:path";
+
 import { normalizeEntry, withStepEdges } from "~/core/config";
 import type { HookSpec, Project, Task } from "~/core/model";
 
@@ -30,12 +31,7 @@ export function project(tasks: Task[], extra: Partial<Project> = {}): Project {
 	return {
 		configPath: join(ROOT, "do.ts"),
 		rootDir: ROOT,
-		tasks: new Map(
-			tasks.map((t) => [
-				t.name,
-				t,
-			]),
-		),
+		tasks: new Map(tasks.map((t) => [t.name, t])),
 		modes: [],
 		hooks: new Map<string, HookSpec>(),
 		sources: [],

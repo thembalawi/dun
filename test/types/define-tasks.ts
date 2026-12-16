@@ -5,10 +5,12 @@
 /* oxlint-disable no-unused-vars, no-unused-expressions, typescript/no-unnecessary-type-parameters -- type assertions: the helpers exist for their types, and each bare read is a @ts-expect-error case. */
 
 import { z } from "zod";
+
 import { defineTasks, task } from "~/index";
 
 // --- helper assertions ------------------------------------------------------
-type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false;
+type Equal<A, B> =
+	(<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false;
 declare function assertTrue<T extends true>(): void;
 
 // --- 1. inline tasks: deps checked, default ctx typed ------------------------
@@ -25,12 +27,7 @@ defineTasks({
 			log.info("ok");
 		},
 	},
-	test: {
-		deps: [
-			"build",
-		],
-		run: () => {},
-	},
+	test: { deps: ["build"], run: () => {} },
 });
 
 // --- 2. dep typo is a compile error ------------------------------------------
@@ -38,9 +35,7 @@ defineTasks({
 	build: {},
 	broken: {
 		// @ts-expect-error — "biuld" is not a task name
-		deps: [
-			"biuld",
-		],
+		deps: ["biuld"],
 	},
 });
 
@@ -48,20 +43,13 @@ defineTasks({
 defineTasks({
 	build: {},
 	// @ts-expect-error — "biuld" is not a task name
-	broken: task({
-		deps: [
-			"biuld",
-		],
-	}),
+	broken: task({ deps: ["biuld"] }),
 });
 
 // --- 4. env schema output flows to ctx.env ------------------------------------
 defineTasks({
 	deploy: task({
-		env: z.object({
-			DEPLOY_URL: z.url(),
-			RETRIES: z.coerce.number().default(3),
-		}),
+		env: z.object({ DEPLOY_URL: z.url(), RETRIES: z.coerce.number().default(3) }),
 		run: ({ env }) => {
 			assertTrue<Equal<typeof env.DEPLOY_URL, string>>();
 			assertTrue<Equal<typeof env.RETRIES, number>>();
@@ -75,21 +63,10 @@ defineTasks({
 defineTasks({
 	exec: task({
 		args: {
-			service: {
-				type: "string",
-				default: "api",
-			},
-			cmd: {
-				type: "string",
-				required: true,
-			},
-			verbose: {
-				type: "boolean",
-				short: "v",
-			},
-			label: {
-				type: "string",
-			},
+			service: { type: "string", default: "api" },
+			cmd: { type: "string", required: true },
+			verbose: { type: "boolean", short: "v" },
+			label: { type: "string" },
 		},
 		run: ({ args }) => {
 			assertTrue<Equal<typeof args.service, string>>();
@@ -105,14 +82,8 @@ defineTasks({
 // --- 6. env + args together ---------------------------------------------------
 defineTasks({
 	both: task({
-		env: z.object({
-			TOKEN: z.string(),
-		}),
-		args: {
-			dry: {
-				type: "boolean",
-			},
-		},
+		env: z.object({ TOKEN: z.string() }),
+		args: { dry: { type: "boolean" } },
 		run: ({ env, args }) => {
 			assertTrue<Equal<typeof env.TOKEN, string>>();
 			assertTrue<Equal<typeof args.dry, boolean>>();
@@ -123,14 +94,8 @@ defineTasks({
 // --- 7. inline entries type env/args without task() --------------------------
 defineTasks({
 	inline: {
-		env: z.object({
-			X: z.string(),
-		}),
-		args: {
-			dry: {
-				type: "boolean",
-			},
-		},
+		env: z.object({ X: z.string() }),
+		args: { dry: { type: "boolean" } },
 		run: ({ env, args }) => {
 			assertTrue<Equal<typeof env.X, string>>();
 			assertTrue<Equal<typeof args.dry, boolean>>();
@@ -147,23 +112,8 @@ defineTasks({
 });
 
 // --- 9. self-dep is type-legal (cycle caught at runtime) ----------------------
-defineTasks({
-	loop: {
-		deps: [
-			"loop",
-		],
-	},
-});
+defineTasks({ loop: { deps: ["loop"] } });
 
 // --- 10. return value preserves task names ------------------------------------
-const tasks = defineTasks({
-	a: {
-		desc: "a",
-	},
-	b: {
-		deps: [
-			"a",
-		],
-	},
-});
+const tasks = defineTasks({ a: { desc: "a" }, b: { deps: ["a"] } });
 assertTrue<Equal<keyof typeof tasks, "a" | "b">>();

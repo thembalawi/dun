@@ -45,22 +45,11 @@ const exitRequest = flags.includes("-O");
 const stdin = exitRequest || flags.includes("-t") ? "" : await Bun.stdin.text();
 const log = process.env.FAKE_SSH_LOG;
 if (log !== undefined) {
-	appendFileSync(
-		log,
-		`${JSON.stringify({
-			options,
-			flags,
-			target,
-			command,
-			stdin,
-		})}\n`,
-	);
+	appendFileSync(log, `${JSON.stringify({ options, flags, target, command, stdin })}\n`);
 }
 if (exitRequest) {
 	if (control !== undefined) {
-		rmSync(control, {
-			force: true,
-		});
+		rmSync(control, { force: true });
 	}
 	process.exit(0);
 }
@@ -72,20 +61,11 @@ if (sleep > 0) {
 	await Bun.sleep(sleep);
 }
 if (process.env.FAKE_SSH_RUN === "1") {
-	const proc = Bun.spawn(
-		[
-			"sh",
-			"-c",
-			command ?? "",
-		],
-		{
-			stdin: new Blob([
-				stdin,
-			]),
-			stdout: "inherit",
-			stderr: "inherit",
-		},
-	);
+	const proc = Bun.spawn(["sh", "-c", command ?? ""], {
+		stdin: new Blob([stdin]),
+		stdout: "inherit",
+		stderr: "inherit",
+	});
 	process.exit(await proc.exited);
 }
 console.log(`target=${target}`);

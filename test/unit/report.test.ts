@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+
 import type { Task } from "~/core/model";
 import type { ReportTask } from "~/core/report";
 import {
@@ -12,6 +13,7 @@ import {
 	toChromeTrace,
 } from "~/core/report";
 import type { TaskResult } from "~/core/scheduler";
+
 import { TASK_EXTRAS } from "./task-extras";
 
 function makeTask(name: string, deps: string[] = [], persistent = false): Task {
@@ -21,11 +23,7 @@ function makeTask(name: string, deps: string[] = [], persistent = false): Task {
 		group: undefined,
 		...TASK_EXTRAS,
 		deps,
-		depEdges: deps.map((dep) => ({
-			task: dep,
-			optional: false,
-			condition: undefined,
-		})),
+		depEdges: deps.map((dep) => ({ task: dep, optional: false, condition: undefined })),
 		env: undefined,
 		args: {},
 		inputs: [],
@@ -47,43 +45,20 @@ describe("criticalPath", () => {
 		// a -> (b: 300ms, c: 100ms) -> d
 		const planned = [
 			makeTask("a"),
-			makeTask("b", [
-				"a",
-			]),
-			makeTask("c", [
-				"a",
-			]),
-			makeTask("d", [
-				"b",
-				"c",
-			]),
+			makeTask("b", ["a"]),
+			makeTask("c", ["a"]),
+			makeTask("d", ["b", "c"]),
 		];
-		const durations: Record<string, number> = {
-			a: 50,
-			b: 300,
-			c: 100,
-			d: 20,
-		};
+		const durations: Record<string, number> = { a: 50, b: 300, c: 100, d: 20 };
 		const result = criticalPath(planned, (name) => durations[name]);
-		expect(result.path).toEqual([
-			"a",
-			"b",
-			"d",
-		]);
+		expect(result.path).toEqual(["a", "b", "d"]);
 		expect(result.totalMs).toBe(370);
 	});
 
 	test("skipped tasks do not participate", () => {
-		const planned = [
-			makeTask("a"),
-			makeTask("b", [
-				"a",
-			]),
-		];
+		const planned = [makeTask("a"), makeTask("b", ["a"])];
 		const result = criticalPath(planned, (name) => (name === "a" ? 100 : undefined));
-		expect(result.path).toEqual([
-			"a",
-		]);
+		expect(result.path).toEqual(["a"]);
 		expect(result.totalMs).toBe(100);
 	});
 });
@@ -91,30 +66,9 @@ describe("criticalPath", () => {
 describe("assignLanes", () => {
 	test("overlapping tasks get distinct lanes; sequential reuse lane 0", () => {
 		const tasks: ReportTask[] = [
-			{
-				name: "a",
-				status: "ok",
-				durationMs: 100,
-				startMs: 0,
-				endMs: 100,
-				cache: "disabled",
-			},
-			{
-				name: "b",
-				status: "ok",
-				durationMs: 100,
-				startMs: 100,
-				endMs: 200,
-				cache: "disabled",
-			},
-			{
-				name: "c",
-				status: "ok",
-				durationMs: 150,
-				startMs: 120,
-				endMs: 270,
-				cache: "disabled",
-			},
+			{ name: "a", status: "ok", durationMs: 100, startMs: 0, endMs: 100, cache: "disabled" },
+			{ name: "b", status: "ok", durationMs: 100, startMs: 100, endMs: 200, cache: "disabled" },
+			{ name: "c", status: "ok", durationMs: 150, startMs: 120, endMs: 270, cache: "disabled" },
 		];
 		const lanes = assignLanes(tasks);
 		expect(lanes.get("a")).toBe(0);
@@ -126,21 +80,10 @@ describe("assignLanes", () => {
 describe("toChromeTrace", () => {
 	test("emits X slices in microseconds", () => {
 		const results = new Map<string, TaskResult>([
-			[
-				"a",
-				{
-					name: "a",
-					status: "ok",
-					durationMs: 100,
-					startedAt: 1000,
-					endedAt: 1100,
-				},
-			],
+			["a", { name: "a", status: "ok", durationMs: 100, startedAt: 1000, endedAt: 1100 }],
 		]);
 		const report = buildReport({
-			planned: [
-				makeTask("a"),
-			],
+			planned: [makeTask("a")],
 			results,
 			services: new Set(),
 			runStart: 1000,
@@ -163,36 +106,16 @@ describe("toChromeTrace", () => {
 describe("buildReport", () => {
 	test("services map to running; cache hits counted", () => {
 		const results = new Map<string, TaskResult>([
-			[
-				"svc",
-				{
-					name: "svc",
-					status: "ok",
-					durationMs: 0,
-					startedAt: 0,
-				},
-			],
+			["svc", { name: "svc", status: "ok", durationMs: 0, startedAt: 0 }],
 			[
 				"cached",
-				{
-					name: "cached",
-					status: "ok",
-					durationMs: 0,
-					startedAt: 5,
-					endedAt: 5,
-					cached: true,
-				},
+				{ name: "cached", status: "ok", durationMs: 0, startedAt: 5, endedAt: 5, cached: true },
 			],
 		]);
 		const report = buildReport({
-			planned: [
-				makeTask("svc", [], true),
-				makeTask("cached"),
-			],
+			planned: [makeTask("svc", [], true), makeTask("cached")],
 			results,
-			services: new Set([
-				"svc",
-			]),
+			services: new Set(["svc"]),
 			runStart: 0,
 			runEnd: 100,
 			wallStart: Date.now(),
@@ -202,13 +125,7 @@ describe("buildReport", () => {
 		expect(svc?.endMs).toBeUndefined();
 		const cached = report.tasks.find((t) => t.name === "cached");
 		expect(cached?.cache).toBe("hit");
-		expect(report.summary).toEqual({
-			ok: 1,
-			failed: 0,
-			skipped: 0,
-			cached: 1,
-			running: 1,
-		});
+		expect(report.summary).toEqual({ ok: 1, failed: 0, skipped: 0, cached: 1, running: 1 });
 		expect(report.ok).toBe(true);
 	});
 });
@@ -224,22 +141,14 @@ function result(
 	name: string,
 	status: TaskResult["status"],
 	extra: Partial<TaskResult> = {},
-): [
-	string,
-	TaskResult,
-] {
+): [string, TaskResult] {
 	return [
 		name,
 		{
 			name,
 			status,
 			durationMs: 100,
-			...(status === "ok" || status === "failed"
-				? {
-						startedAt: 0,
-						endedAt: 100,
-					}
-				: {}),
+			...(status === "ok" || status === "failed" ? { startedAt: 0, endedAt: 100 } : {}),
 			...extra,
 		},
 	];
@@ -249,24 +158,16 @@ describe("buildReport statuses", () => {
 	test("failed, skipped, aborted and never-reached tasks; errors and attempts are kept", () => {
 		const planned = [
 			makeTask("a"),
-			makeTask("b", [
-				"a",
-			]),
-			makeTask("c", [
-				"b",
-			]),
+			makeTask("b", ["a"]),
+			makeTask("c", ["b"]),
 			makeTask("d"),
 			makeTask("e"),
 		];
 		const report = buildReport({
 			planned,
 			results: new Map([
-				result("a", "ok", {
-					attempts: 2,
-				}),
-				result("b", "failed", {
-					error: "boom",
-				}),
+				result("a", "ok", { attempts: 2 }),
+				result("b", "failed", { error: "boom" }),
 				result("c", "skipped"),
 				result("d", "aborted"),
 			]),
@@ -276,19 +177,8 @@ describe("buildReport statuses", () => {
 			wallStart: 0,
 		});
 		expect(report.ok).toBe(false);
-		expect(report.summary).toEqual({
-			ok: 1,
-			failed: 1,
-			skipped: 3,
-			cached: 0,
-			running: 0,
-		});
-		const byName = new Map(
-			report.tasks.map((t) => [
-				t.name,
-				t,
-			]),
-		);
+		expect(report.summary).toEqual({ ok: 1, failed: 1, skipped: 3, cached: 0, running: 0 });
+		const byName = new Map(report.tasks.map((t) => [t.name, t]));
 		expect(byName.get("a")?.attempts).toBe(2);
 		expect(byName.get("b")?.error).toBe("boom");
 		expect(byName.get("e")?.status).toBe("aborted");
@@ -313,9 +203,7 @@ describe("buildReport statuses", () => {
 describe("formatSummary", () => {
 	const planned = [
 		makeTask("a"),
-		makeTask("b", [
-			"a",
-		]),
+		makeTask("b", ["a"]),
 		makeTask("svc", [], true),
 		makeTask("c"),
 		makeTask("d"),
@@ -325,21 +213,13 @@ describe("formatSummary", () => {
 		const report = buildReport({
 			planned,
 			results: new Map([
-				result("a", "ok", {
-					cached: true,
-				}),
-				result("b", "ok", {
-					startedAt: 100,
-					endedAt: 1600,
-					durationMs: 1500,
-				}),
+				result("a", "ok", { cached: true }),
+				result("b", "ok", { startedAt: 100, endedAt: 1600, durationMs: 1500 }),
 				result("svc", "ok"),
 				result("c", "failed"),
 				result("d", "skipped"),
 			]),
-			services: new Set([
-				"svc",
-			]),
+			services: new Set(["svc"]),
 			runStart: 0,
 			runEnd: 1600,
 			wallStart: 0,
@@ -356,12 +236,8 @@ describe("formatSummary", () => {
 
 	test("a single task has no critical path part", () => {
 		const report = buildReport({
-			planned: [
-				makeTask("solo"),
-			],
-			results: new Map([
-				result("solo", "ok"),
-			]),
+			planned: [makeTask("solo")],
+			results: new Map([result("solo", "ok")]),
 			services: new Set(),
 			runStart: 0,
 			runEnd: 100,
@@ -373,14 +249,7 @@ describe("formatSummary", () => {
 });
 
 describe("resumeCommand", () => {
-	const gate = {
-		name: "gate",
-		steps: [
-			"lint",
-			"test",
-			"build",
-		],
-	};
+	const gate = { name: "gate", steps: ["lint", "test", "build"] };
 	const base = {
 		bin: "dun",
 		target: gate,
@@ -398,12 +267,7 @@ describe("resumeCommand", () => {
 	]);
 
 	test("resumes at the first step that did not succeed", () => {
-		expect(
-			resumeCommand({
-				...base,
-				results: failedAtTest,
-			}),
-		).toBe("dun --from test gate");
+		expect(resumeCommand({ ...base, results: failedAtTest })).toBe("dun --from test gate");
 	});
 
 	test("keeps a non-default mode, --until, task argv and passthrough args, quoted", () => {
@@ -413,14 +277,8 @@ describe("resumeCommand", () => {
 				results: failedAtTest,
 				mode: "prod",
 				until: "build",
-				targetArgv: [
-					"--tag",
-					"v 1",
-				],
-				rest: [
-					"--watch",
-					"it's",
-				],
+				targetArgv: ["--tag", "v 1"],
+				rest: ["--watch", "it's"],
 			}),
 		).toBe("dun --mode prod --from test --until build gate --tag 'v 1' -- --watch 'it'\\''s'");
 	});
@@ -439,39 +297,18 @@ describe("resumeCommand", () => {
 	});
 
 	test("nothing to resume: no target, no steps, nothing failed, or the first step failed", () => {
+		expect(resumeCommand({ ...base, target: undefined, results: failedAtTest })).toBeUndefined();
 		expect(
-			resumeCommand({
-				...base,
-				target: undefined,
-				results: failedAtTest,
-			}),
+			resumeCommand({ ...base, target: { name: "gate", steps: [] }, results: failedAtTest }),
 		).toBeUndefined();
 		expect(
 			resumeCommand({
 				...base,
-				target: {
-					name: "gate",
-					steps: [],
-				},
-				results: failedAtTest,
+				results: new Map([result("lint", "ok"), result("test", "aborted")]),
 			}),
 		).toBeUndefined();
 		expect(
-			resumeCommand({
-				...base,
-				results: new Map([
-					result("lint", "ok"),
-					result("test", "aborted"),
-				]),
-			}),
-		).toBeUndefined();
-		expect(
-			resumeCommand({
-				...base,
-				results: new Map([
-					result("lint", "failed"),
-				]),
-			}),
+			resumeCommand({ ...base, results: new Map([result("lint", "failed")]) }),
 		).toBeUndefined();
 		expect(
 			resumeCommand({

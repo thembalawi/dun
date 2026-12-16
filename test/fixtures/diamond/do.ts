@@ -13,9 +13,7 @@ export default defineTasks({
 		},
 	},
 	b: {
-		deps: [
-			"a",
-		],
+		deps: ["a"],
 		run: async () => {
 			stamp("b", "start");
 			await Bun.sleep(120);
@@ -23,9 +21,7 @@ export default defineTasks({
 		},
 	},
 	c: {
-		deps: [
-			"a",
-		],
+		deps: ["a"],
 		run: async () => {
 			stamp("c", "start");
 			await Bun.sleep(120);
@@ -33,10 +29,7 @@ export default defineTasks({
 		},
 	},
 	d: {
-		deps: [
-			"b",
-			"c",
-		],
+		deps: ["b", "c"],
 		run: async () => {
 			stamp("d", "start");
 			stamp("d", "end");

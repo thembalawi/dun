@@ -23,7 +23,11 @@ export function findTaskMatches(project: Project, name: string): Task[] {
 	}
 	if (!name.includes("#")) {
 		for (const task of project.tasks.values()) {
-			if (task.localName === name && task.name.includes("#") && !(task.kind === "script" && exact !== undefined)) {
+			if (
+				task.localName === name &&
+				task.name.includes("#") &&
+				!(task.kind === "script" && exact !== undefined)
+			) {
 				matches.push(task);
 			}
 		}
@@ -49,14 +53,10 @@ export function resolveSingleTask(project: Project, name: string): Task {
 			`"${name}" matches multiple workspace tasks (${matches.map((t) => t.name).join(", ")}). Use the qualified name.`,
 		);
 	}
-	const hint = didYouMean(name, [
-		...project.tasks.keys(),
-	]);
+	const hint = didYouMean(name, [...project.tasks.keys()]);
 	throw new DunError(
 		"unknown-task",
 		`Unknown task "${name}".${hint === undefined ? "" : ` Did you mean "${hint}"?`} Run "dun" to list tasks.`,
-		{
-			task: name,
-		},
+		{ task: name },
 	);
 }

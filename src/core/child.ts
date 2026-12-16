@@ -18,7 +18,9 @@
  */
 
 import { resolve } from "node:path";
+
 import { $, type Subprocess } from "bun";
+
 import type { AckMessage, RunMessage } from "~/cli/worker";
 import { taskEnv } from "~/core/exec";
 import { type ChildTraits, type Lifecycle, spawnDetachedFlag } from "~/core/lifecycle";
@@ -69,17 +71,13 @@ export function commandLine(command: string, rest: readonly string[]): string {
 }
 
 /** The argv of each child a task body runs, in order (function tasks: the worker). */
-export function childArgv(task: Pick<Task, "command" | "script" | "run">, rest: readonly string[]): string[][] {
+export function childArgv(
+	task: Pick<Task, "command" | "script" | "run">,
+	rest: readonly string[],
+): string[][] {
 	const bun = process.execPath;
 	if (task.run !== undefined) {
-		return [
-			[
-				bun,
-				"--no-env-file",
-				SELF,
-				"__worker",
-			],
-		];
+		return [[bun, "--no-env-file", SELF, "__worker"]];
 	}
 	if (task.command !== undefined) {
 		return task.command.map((command, i) => [
@@ -90,15 +88,7 @@ export function childArgv(task: Pick<Task, "command" | "script" | "run">, rest: 
 		]);
 	}
 	if (task.script !== undefined) {
-		return [
-			[
-				bun,
-				"--no-env-file",
-				"run",
-				task.script,
-				...rest,
-			],
-		];
+		return [[bun, "--no-env-file", "run", task.script, ...rest]];
 	}
 	return [];
 }
@@ -114,22 +104,17 @@ function describeChild(task: Task, index: number): string {
 export function startChildTask(task: Task, opts: LaunchOptions): StartedTask {
 	const startedAt = performance.now();
 	const piped = opts.profile === "piped";
-	const traits = (ipc: boolean): ChildTraits => ({
-		ipc,
-		group: piped && spawnDetachedFlag(),
-	});
+	const traits = (ipc: boolean): ChildTraits => ({ ipc, group: piped && spawnDetachedFlag() });
 
 	// Readiness probe (piped services with `ready`). The log observer must
 	// attach before spawn so no early output line is lost. A foreground plan
 	// never has a dependent waiting on a service, so it needs no probe.
 	const probeAbort = new AbortController();
 	const wait =
-		piped && task.persistent && task.ready !== undefined ? startReadyWait(task.ready, probeAbort.signal) : undefined;
-	const sink = piped
-		? opts.sinkFor(task, {
-				onLine: wait?.onLine,
-			})
-		: undefined;
+		piped && task.persistent && task.ready !== undefined
+			? startReadyWait(task.ready, probeAbort.signal)
+			: undefined;
+	const sink = piped ? opts.sinkFor(task, { onLine: wait?.onLine }) : undefined;
 	let probeError: string | undefined;
 
 	// Piped output is not a terminal: tell the child whether to colour it.
@@ -170,10 +155,7 @@ export function startChildTask(task: Task, opts: LaunchOptions): StartedTask {
 	const spawn = (
 		argv: string[],
 		ipc?: (message: ResultMessage, subprocess: Subprocess) => void,
-	): {
-		proc: Subprocess;
-		streams: Promise<unknown>;
-	} => {
+	): { proc: Subprocess; streams: Promise<unknown> } => {
 		const proc: Subprocess = Bun.spawn(argv, {
 			cwd: task.cwd,
 			env,
@@ -181,12 +163,7 @@ export function startChildTask(task: Task, opts: LaunchOptions): StartedTask {
 			stdout: piped ? "pipe" : "inherit",
 			stderr: piped ? "pipe" : "inherit",
 			detached: traits(false).group,
-			...(ipc !== undefined
-				? {
-						ipc,
-						serialization: "advanced" as const,
-					}
-				: {}),
+			...(ipc !== undefined ? { ipc, serialization: "advanced" as const } : {}),
 		});
 		current = proc;
 		opts.lifecycle.track(task.name, proc, traits(ipc !== undefined));
@@ -201,10 +178,7 @@ export function startChildTask(task: Task, opts: LaunchOptions): StartedTask {
 		// Pre-attach a handler: a mid-run pipe rejection must never become an
 		// unhandled rejection (Bun treats those as fatal).
 		streams.catch(() => {});
-		return {
-			proc,
-			streams,
-		};
+		return { proc, streams };
 	};
 
 	// Per-attempt timeout: cooperative stop -> grace -> tree kill.
@@ -221,19 +195,20 @@ export function startChildTask(task: Task, opts: LaunchOptions): StartedTask {
 		const resultMessage = new Promise<ResultMessage | undefined>((done) => {
 			resolveMessage = done;
 		});
-		const { proc, streams } = spawn(childArgv(task, opts.rest)[0] as string[], (message, subprocess) => {
-			if (message?.type === "result") {
-				resolveMessage(message);
-				// The worker waits for this receipt before it exits (src/cli/worker.ts).
-				try {
-					subprocess.send({
-						type: "ack",
-					} satisfies AckMessage);
-				} catch {
-					// The worker is already gone: its result is in hand regardless.
+		const { proc, streams } = spawn(
+			childArgv(task, opts.rest)[0] as string[],
+			(message, subprocess) => {
+				if (message?.type === "result") {
+					resolveMessage(message);
+					// The worker waits for this receipt before it exits (src/cli/worker.ts).
+					try {
+						subprocess.send({ type: "ack" } satisfies AckMessage);
+					} catch {
+						// The worker is already gone: its result is in hand regardless.
+					}
 				}
-			}
-		});
+			},
+		);
 		// `send` throws synchronously when the payload isn't structured-cloneable
 		// (e.g. an env schema whose output carries a function). Fail the task
 		// cleanly instead of rejecting start() and crashing the scheduler.
@@ -273,31 +248,19 @@ export function startChildTask(task: Task, opts: LaunchOptions): StartedTask {
 		});
 		await streams.catch(() => {});
 		if (sendError !== undefined) {
-			return {
-				ok: false,
-				error: sendError,
-			};
+			return { ok: false, error: sendError };
 		}
 		if (message?.ok === true && exitCode === 0) {
-			return {
-				ok: true,
-				output: message.output,
-			};
+			return { ok: true, output: message.output };
 		}
-		return {
-			ok: false,
-			error: message?.error ?? `exited with code ${exitCode}`,
-		};
+		return { ok: false, error: message?.error ?? `exited with code ${exitCode}` };
 	};
 
 	const runChildren = async (): Promise<BodyOutcome> => {
 		const argvs = childArgv(task, opts.rest);
 		for (let i = 0; i < argvs.length; i++) {
 			if (halted()) {
-				return {
-					ok: false,
-					error: "stopped",
-				};
+				return { ok: false, error: "stopped" };
 			}
 			const { proc, streams } = spawn(argvs[i] as string[]);
 			const exitCode = await proc.exited;
@@ -310,9 +273,7 @@ export function startChildTask(task: Task, opts: LaunchOptions): StartedTask {
 				};
 			}
 		}
-		return {
-			ok: true,
-		};
+		return { ok: true };
 	};
 
 	const body = async (): Promise<BodyOutcome> => {
@@ -321,9 +282,7 @@ export function startChildTask(task: Task, opts: LaunchOptions): StartedTask {
 		}
 		if (task.command === undefined && task.script === undefined) {
 			resolveSpawned();
-			return {
-				ok: true,
-			};
+			return { ok: true };
 		}
 		return await runChildren();
 	};
@@ -354,11 +313,7 @@ export function startChildTask(task: Task, opts: LaunchOptions): StartedTask {
 			durationMs: Math.round(endedAt - startedAt),
 			startedAt,
 			endedAt,
-			...(ok && outcome.output !== undefined
-				? {
-						output: outcome.output,
-					}
-				: {}),
+			...(ok && outcome.output !== undefined ? { output: outcome.output } : {}),
 			...(ok || aborted
 				? {}
 				: {

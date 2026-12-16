@@ -1,16 +1,14 @@
 import { describe, expect, test } from "bun:test";
+
 import { z } from "zod";
+
 import { applyDefaults, parseTaskArgs, renderTaskHelp, usageLine } from "~/core/argspec";
 import { normalizeEntry } from "~/core/config";
 import { DunError } from "~/core/errors";
 import type { Task } from "~/core/model";
 
 function makeTask(raw: Record<string, unknown>): Task {
-	return normalizeEntry("t", raw, {
-		configPath: "do.ts",
-		baseDir: process.cwd(),
-		kind: "task",
-	});
+	return normalizeEntry("t", raw, { configPath: "do.ts", baseDir: process.cwd(), kind: "task" });
 }
 
 async function usageError(promise: Promise<unknown>): Promise<string> {
@@ -26,13 +24,7 @@ async function usageError(promise: Promise<unknown>): Promise<string> {
 describe("schema flags", () => {
 	const task = makeTask({
 		args: {
-			source: z
-				.enum([
-					"eco",
-					"all",
-				])
-				.default("all")
-				.describe("which feed"),
+			source: z.enum(["eco", "all"]).default("all").describe("which feed"),
 			runs: z.coerce.number().int().min(1).default(1),
 			count: z.number().optional(),
 			id: z.string().regex(/^C-\d{4}$/),
@@ -43,10 +35,7 @@ describe("schema flags", () => {
 
 	test("normalization reads type, choices, defaults and required from the schema", () => {
 		expect(task.args.source?.type).toBe("string");
-		expect(task.args.source?.choices).toEqual([
-			"eco",
-			"all",
-		]);
+		expect(task.args.source?.choices).toEqual(["eco", "all"]);
 		expect(task.args.source?.description).toBe("which feed");
 		expect(task.args.source?.required).toBe(false);
 		expect(task.args.runs?.type).toBe("number");
@@ -74,22 +63,12 @@ describe("schema flags", () => {
 			count: 2.5,
 			id: "C-0007",
 			dry: false,
-			tags: [
-				"a",
-				"b",
-			],
+			tags: ["a", "b"],
 		});
 	});
 
 	test("a bad value fails before anything runs, naming the choices", async () => {
-		const message = await usageError(
-			parseTaskArgs(task, [
-				"--id",
-				"C-0007",
-				"--source",
-				"nope",
-			]),
-		);
+		const message = await usageError(parseTaskArgs(task, ["--id", "C-0007", "--source", "nope"]));
 		expect(message).toContain("--source");
 		expect(message).toContain('"eco"');
 	});
@@ -113,36 +92,15 @@ describe("schema flags", () => {
 describe("ArgSpec choices and positional values", () => {
 	const task = makeTask({
 		args: {
-			svc: {
-				type: "string",
-				choices: [
-					"api",
-					"web",
-				],
-				required: true,
-			},
-			to: {
-				type: "string",
-			},
-			follow: {
-				type: "boolean",
-				short: "f",
-			},
+			svc: { type: "string", choices: ["api", "web"], required: true },
+			to: { type: "string" },
+			follow: { type: "boolean", short: "f" },
 		},
-		positional: [
-			"svc",
-			"to",
-		],
+		positional: ["svc", "to"],
 	});
 
 	test("bare words fill positional flags in order", async () => {
-		expect(
-			await parseTaskArgs(task, [
-				"web",
-				"accepted",
-				"-f",
-			]),
-		).toEqual({
+		expect(await parseTaskArgs(task, ["web", "accepted", "-f"])).toEqual({
 			svc: "web",
 			to: "accepted",
 			follow: true,
@@ -150,37 +108,19 @@ describe("ArgSpec choices and positional values", () => {
 	});
 
 	test("choices are enforced", async () => {
-		expect(
-			await usageError(
-				parseTaskArgs(task, [
-					"db",
-				]),
-			),
-		).toContain("Expected one of: api, web");
+		expect(await usageError(parseTaskArgs(task, ["db"]))).toContain("Expected one of: api, web");
 	});
 
 	test("extra bare words are rejected", async () => {
-		expect(
-			await usageError(
-				parseTaskArgs(task, [
-					"api",
-					"x",
-					"y",
-				]),
-			),
-		).toContain('unexpected argument "y"');
+		expect(await usageError(parseTaskArgs(task, ["api", "x", "y"]))).toContain(
+			'unexpected argument "y"',
+		);
 	});
 
 	test("a flag given twice (bare and named) is ambiguous", async () => {
-		expect(
-			await usageError(
-				parseTaskArgs(task, [
-					"api",
-					"--svc",
-					"web",
-				]),
-			),
-		).toContain("both as a flag and as a bare word");
+		expect(await usageError(parseTaskArgs(task, ["api", "--svc", "web"]))).toContain(
+			"both as a flag and as a bare word",
+		);
 	});
 
 	test("usage and help show positional values", () => {
@@ -189,52 +129,23 @@ describe("ArgSpec choices and positional values", () => {
 	});
 
 	test("a task without positionals rejects bare words", async () => {
-		const plain = makeTask({
-			args: {
-				x: {
-					type: "string",
-				},
-			},
-		});
-		expect(
-			await usageError(
-				parseTaskArgs(plain, [
-					"oops",
-				]),
-			),
-		).toContain("Unexpected argument 'oops'");
+		const plain = makeTask({ args: { x: { type: "string" } } });
+		expect(await usageError(parseTaskArgs(plain, ["oops"]))).toContain(
+			"Unexpected argument 'oops'",
+		);
 	});
 });
 
 describe("config validation of the new fields", () => {
 	test("positional must name a declared, non-boolean flag", () => {
-		expect(() =>
-			makeTask({
-				positional: [
-					"nope",
-				],
-			}),
-		).toThrow(DunError);
-		expect(() =>
-			makeTask({
-				args: {
-					b: {
-						type: "boolean",
-					},
-				},
-				positional: [
-					"b",
-				],
-			}),
-		).toThrow(DunError);
+		expect(() => makeTask({ positional: ["nope"] })).toThrow(DunError);
+		expect(() => makeTask({ args: { b: { type: "boolean" } }, positional: ["b"] })).toThrow(
+			DunError,
+		);
 	});
 
 	test("unknown fields are rejected", () => {
-		expect(() =>
-			makeTask({
-				bogus: true,
-			}),
-		).toThrow('unknown field "bogus"');
+		expect(() => makeTask({ bogus: true })).toThrow('unknown field "bogus"');
 	});
 
 	test("commands normalize to a list and default the description", () => {
@@ -243,42 +154,18 @@ describe("config validation of the new fields", () => {
 			baseDir: process.cwd(),
 			kind: "task",
 		});
-		expect(one.command).toEqual([
-			"bunx biome check",
-		]);
+		expect(one.command).toEqual(["bunx biome check"]);
 		expect(one.desc).toBe("bunx biome check");
-		const many = normalizeEntry(
-			"sync",
-			[
-				"a",
-				"b",
-			],
-			{
-				configPath: "do.ts",
-				baseDir: process.cwd(),
-				kind: "task",
-			},
-		);
-		expect(many.command).toEqual([
-			"a",
-			"b",
-		]);
+		const many = normalizeEntry("sync", ["a", "b"], {
+			configPath: "do.ts",
+			baseDir: process.cwd(),
+			kind: "task",
+		});
+		expect(many.command).toEqual(["a", "b"]);
 	});
 
 	test("protect normalizes to a mode list", () => {
-		expect(
-			makeTask({
-				protect: true,
-			}).protect,
-		).toEqual([
-			"*",
-		]);
-		expect(
-			makeTask({
-				protect: "prod",
-			}).protect,
-		).toEqual([
-			"prod",
-		]);
+		expect(makeTask({ protect: true }).protect).toEqual(["*"]);
+		expect(makeTask({ protect: "prod" }).protect).toEqual(["prod"]);
 	});
 });

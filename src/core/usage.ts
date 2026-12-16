@@ -16,6 +16,7 @@
 
 import { appendFileSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+
 import { ensureStateDir } from "~/core/cache";
 import { STATE_DIR } from "~/core/identity";
 import type { Project } from "~/core/model";
@@ -74,7 +75,8 @@ function seenPath(rootDir: string): string {
 	return join(usageDir(rootDir), "usage-seen.json");
 }
 
-const set = (value: string | undefined): boolean => value !== undefined && value !== "" && value !== "0";
+const set = (value: string | undefined): boolean =>
+	value !== undefined && value !== "" && value !== "0";
 
 /** Whether this process should record runs at all. */
 export function recordingEnabled(env: Readonly<Record<string, string | undefined>>): boolean {
@@ -144,13 +146,7 @@ export function markSeen(project: Project, now = Date.now()): void {
 		ensureStateDir(project.rootDir);
 		const path = seenPath(project.rootDir);
 		const tmp = `${path}.${process.pid}.tmp`;
-		writeFileSync(
-			tmp,
-			JSON.stringify({
-				v: 1,
-				keys: seen,
-			}),
-		);
+		writeFileSync(tmp, JSON.stringify({ v: 1, keys: seen }));
 		renameSync(tmp, path);
 	} catch {
 		// best effort
@@ -214,34 +210,12 @@ export function recordRun(
 		id,
 		t: now,
 		via: run.via,
-		...(agent !== undefined
-			? {
-					agent,
-				}
-			: {}),
-		...(run.hook !== undefined
-			? {
-					hook: run.hook,
-				}
-			: {}),
-		tasks: [
-			...run.tasks,
-		],
-		ran: [
-			...run.ran,
-		],
-		...(run.flags.length > 0
-			? {
-					flags: [
-						...run.flags,
-					],
-				}
-			: {}),
-		...(run.mode !== ""
-			? {
-					mode: run.mode,
-				}
-			: {}),
+		...(agent !== undefined ? { agent } : {}),
+		...(run.hook !== undefined ? { hook: run.hook } : {}),
+		tasks: [...run.tasks],
+		ran: [...run.ran],
+		...(run.flags.length > 0 ? { flags: [...run.flags] } : {}),
+		...(run.mode !== "" ? { mode: run.mode } : {}),
 	};
 	try {
 		markSeen(project, now);
@@ -268,21 +242,9 @@ export function recordRun(
 				end: id,
 				t: Date.now(),
 				ok,
-				...(Object.keys(ms).length > 0
-					? {
-							ms,
-						}
-					: {}),
-				...(failed.length > 0
-					? {
-							failed,
-						}
-					: {}),
-				...(cached.length > 0
-					? {
-							cached,
-						}
-					: {}),
+				...(Object.keys(ms).length > 0 ? { ms } : {}),
+				...(failed.length > 0 ? { failed } : {}),
+				...(cached.length > 0 ? { cached } : {}),
 			};
 			try {
 				append(project.rootDir, record);
@@ -305,7 +267,11 @@ export function parseUsageLog(text: string): Pick<UsageLog, "starts" | "ends"> {
 			const record = JSON.parse(line) as Partial<UsageStart> & Partial<UsageEnd>;
 			if (typeof record.end === "string") {
 				ends.set(record.end, record as UsageEnd);
-			} else if (typeof record.id === "string" && typeof record.t === "number" && Array.isArray(record.tasks)) {
+			} else if (
+				typeof record.id === "string" &&
+				typeof record.t === "number" &&
+				Array.isArray(record.tasks)
+			) {
 				starts.push({
 					...(record as UsageStart),
 					ran: Array.isArray(record.ran) ? record.ran : record.tasks,
@@ -315,10 +281,7 @@ export function parseUsageLog(text: string): Pick<UsageLog, "starts" | "ends"> {
 			// a torn line from a concurrent write
 		}
 	}
-	return {
-		starts,
-		ends,
-	};
+	return { starts, ends };
 }
 
 export function readUsageLog(rootDir: string): UsageLog {
@@ -328,8 +291,5 @@ export function readUsageLog(rootDir: string): UsageLog {
 	} catch {
 		// nothing recorded yet
 	}
-	return {
-		...parseUsageLog(text),
-		seen: readSeen(rootDir),
-	};
+	return { ...parseUsageLog(text), seen: readSeen(rootDir) };
 }

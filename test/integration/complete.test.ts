@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+
 import { CLI, cliEnv, copyFixture } from "./helpers";
 
 const FIXTURE = copyFixture("basic");
@@ -12,23 +13,12 @@ const FIXTURE = copyFixture("basic");
  * `--color=never` prefix.
  */
 async function complete(args: string[]): Promise<string[]> {
-	const proc = Bun.spawn(
-		[
-			process.execPath,
-			CLI,
-			"__complete",
-			...args,
-		],
-		{
-			cwd: FIXTURE,
-			stdout: "pipe",
-			stderr: "pipe",
-			env: {
-				...cliEnv(),
-				NO_COLOR: "1",
-			},
-		},
-	);
+	const proc = Bun.spawn([process.execPath, CLI, "__complete", ...args], {
+		cwd: FIXTURE,
+		stdout: "pipe",
+		stderr: "pipe",
+		env: { ...cliEnv(), NO_COLOR: "1" },
+	});
 	const [stdout, , exitCode] = await Promise.all([
 		new Response(proc.stdout).text(),
 		new Response(proc.stderr).text(), // drain — an undrained pipe can deadlock
@@ -43,9 +33,7 @@ async function complete(args: string[]): Promise<string[]> {
 
 describe("__complete endpoint", () => {
 	test("first word: tasks and subcommands, hidden entries excluded", async () => {
-		const values = await complete([
-			"--",
-		]);
+		const values = await complete(["--"]);
 		expect(values).toContain("build");
 		expect(values).toContain("docker:up");
 		expect(values).toContain("explain");
@@ -55,74 +43,37 @@ describe("__complete endpoint", () => {
 	});
 
 	test("shells after `completion` — POSIX form (trailing empty word)", async () => {
-		const values = await complete([
-			"--",
-			"completion",
-			"",
-		]);
-		expect(values).toEqual([
-			"bash",
-			"zsh",
-			"fish",
-			"powershell",
-		]);
+		const values = await complete(["--", "completion", ""]);
+		expect(values).toEqual(["bash", "zsh", "fish", "powershell"]);
 	});
 
 	test("shells after `completion` — PowerShell form (--empty flag)", async () => {
 		// Windows PowerShell drops empty-string args to native commands, so its
 		// completer signals a fresh cursor word with --empty instead.
-		const values = await complete([
-			"--empty",
-			"--",
-			"completion",
-		]);
-		expect(values).toEqual([
-			"bash",
-			"zsh",
-			"fish",
-			"powershell",
-		]);
+		const values = await complete(["--empty", "--", "completion"]);
+		expect(values).toEqual(["bash", "zsh", "fish", "powershell"]);
 	});
 
 	test("without the fresh-word signal, `completion` is treated as a partial", async () => {
 		// This is the pre-fix Windows PowerShell symptom pinned as intended
 		// behavior: the word is still being typed, so it completes to itself.
-		const values = await complete([
-			"--",
-			"completion",
-		]);
-		expect(values).toEqual([
-			"completion",
-		]);
+		const values = await complete(["--", "completion"]);
+		expect(values).toEqual(["completion"]);
 	});
 
 	test("partial shell name filters", async () => {
-		const values = await complete([
-			"--",
-			"completion",
-			"z",
-		]);
-		expect(values).toEqual([
-			"zsh",
-		]);
+		const values = await complete(["--", "completion", "z"]);
+		expect(values).toEqual(["zsh"]);
 	});
 
 	test("task names after a subcommand (--empty form)", async () => {
-		const values = await complete([
-			"--empty",
-			"--",
-			"explain",
-		]);
+		const values = await complete(["--empty", "--", "explain"]);
 		expect(values).toContain("build");
 		expect(values).toContain("greet");
 	});
 
 	test("per-task flags after a task name", async () => {
-		const values = await complete([
-			"--",
-			"greet",
-			"--n",
-		]);
+		const values = await complete(["--", "greet", "--n"]);
 		expect(values).toContain("--name");
 	});
 });
@@ -144,27 +95,12 @@ CURRENT=\${#words}
 `;
 
 async function zshComplete(fn: string, words: string[]): Promise<string[]> {
-	const proc = Bun.spawn(
-		[
-			"zsh",
-			"-fc",
-			ZSH_HARNESS,
-			"zsh",
-			fn,
-			...words,
-		],
-		{
-			cwd: FIXTURE,
-			stdout: "pipe",
-			stderr: "pipe",
-			env: {
-				...cliEnv(),
-				NO_COLOR: "1",
-				DUN_BUN: process.execPath,
-				DUN_CLI: CLI,
-			},
-		},
-	);
+	const proc = Bun.spawn(["zsh", "-fc", ZSH_HARNESS, "zsh", fn, ...words], {
+		cwd: FIXTURE,
+		stdout: "pipe",
+		stderr: "pipe",
+		env: { ...cliEnv(), NO_COLOR: "1", DUN_BUN: process.execPath, DUN_CLI: CLI },
+	});
 	const [stdout, stderr, exitCode] = await Promise.all([
 		new Response(proc.stdout).text(),
 		new Response(proc.stderr).text(),
@@ -177,40 +113,24 @@ async function zshComplete(fn: string, words: string[]): Promise<string[]> {
 
 describe.skipIf(Bun.which("zsh") === null)("zsh completion script", () => {
 	test("first word: tasks with descriptions, colons escaped for _describe", async () => {
-		const offered = await zshComplete("_dun", [
-			"dun",
-			"",
-		]);
+		const offered = await zshComplete("_dun", ["dun", ""]);
 		expect(offered).toContain("build:Build all packages");
 		expect(offered).toContain("docker\\:up:Start local containers");
 	});
 
 	test("per-task flags after a task name", async () => {
-		const offered = await zshComplete("_dun", [
-			"dun",
-			"greet",
-			"--n",
-		]);
+		const offered = await zshComplete("_dun", ["dun", "greet", "--n"]);
 		expect(offered.some((line) => line.startsWith("--name:"))).toBe(true);
 	});
 
 	test("`bunx dun` completes like `dun`", async () => {
-		const offered = await zshComplete("_dun_bunx", [
-			"bunx",
-			"dun",
-			"",
-		]);
+		const offered = await zshComplete("_dun_bunx", ["bunx", "dun", ""]);
 		expect(offered).toContain("build:Build all packages");
 	});
 
 	test("other `bunx` packages fall back to default completion", async () => {
-		const offered = await zshComplete("_dun_bunx", [
-			"bunx",
-			"",
-		]);
-		expect(offered).toEqual([
-			"<default>",
-		]);
+		const offered = await zshComplete("_dun_bunx", ["bunx", ""]);
+		expect(offered).toEqual(["<default>"]);
 	});
 });
 
@@ -233,26 +153,12 @@ printf '%s\n' "\${COMPREPLY[@]}"
 
 async function bashComplete(fn: string, words: string[]): Promise<string[]> {
 	const proc = Bun.spawn(
-		[
-			"bash",
-			"--norc",
-			"--noprofile",
-			"-c",
-			BASH_HARNESS,
-			"bash",
-			fn,
-			...words,
-		],
+		["bash", "--norc", "--noprofile", "-c", BASH_HARNESS, "bash", fn, ...words],
 		{
 			cwd: FIXTURE,
 			stdout: "pipe",
 			stderr: "pipe",
-			env: {
-				...cliEnv(),
-				NO_COLOR: "1",
-				DUN_BUN: process.execPath,
-				DUN_CLI: CLI,
-			},
+			env: { ...cliEnv(), NO_COLOR: "1", DUN_BUN: process.execPath, DUN_CLI: CLI },
 		},
 	);
 	const [stdout, stderr, exitCode] = await Promise.all([
@@ -267,95 +173,38 @@ async function bashComplete(fn: string, words: string[]): Promise<string[]> {
 
 describe.skipIf(Bun.which("bash") === null)("bash completion script", () => {
 	test("first word: task names", async () => {
-		const offered = await bashComplete("_dun", [
-			"dun",
-			"gr",
-		]);
-		expect(offered).toEqual([
-			"greet",
-			"graph",
-		]);
+		const offered = await bashComplete("_dun", ["dun", "gr"]);
+		expect(offered).toEqual(["greet", "graph"]);
 	});
 
 	test("`bunx dun` completes like `dun`", async () => {
-		const offered = await bashComplete("_dun_bunx", [
-			"bunx",
-			"dun",
-			"gr",
-		]);
-		expect(offered).toEqual([
-			"greet",
-			"graph",
-		]);
+		const offered = await bashComplete("_dun_bunx", ["bunx", "dun", "gr"]);
+		expect(offered).toEqual(["greet", "graph"]);
 	});
 
 	test("other `bunx` packages are left alone", async () => {
-		const offered = await bashComplete("_dun_bunx", [
-			"bunx",
-			"vite",
-			"",
-		]);
+		const offered = await bashComplete("_dun_bunx", ["bunx", "vite", ""]);
 		expect(offered).toEqual([]);
 	});
 });
 
 describe("__complete: dun usage", () => {
 	test("a task name, the command's own flags, --since spans", async () => {
-		expect(
-			await complete([
-				"--",
-				"",
-			]),
-		).toContain("usage");
-		expect(
-			await complete([
-				"--",
-				"usage",
-				"",
-			]),
-		).toContain("build");
-		const flags = await complete([
-			"--",
-			"usage",
-			"--",
-		]);
+		expect(await complete(["--", ""])).toContain("usage");
+		expect(await complete(["--", "usage", ""])).toContain("build");
+		const flags = await complete(["--", "usage", "--"]);
 		// The command's own flags first, then the global ones; no shell-history flag.
-		expect(flags.slice(0, 2)).toEqual([
-			"--all",
-			"--since",
-		]);
+		expect(flags.slice(0, 2)).toEqual(["--all", "--since"]);
 		expect(flags).toContain("--json");
 		expect(flags.some((flag) => flag.includes("history"))).toBe(false);
-		expect(
-			await complete([
-				"--",
-				"usage",
-				"--since",
-				"",
-			]),
-		).toEqual([
-			"7d",
-			"30d",
-			"90d",
-		]);
-		expect(
-			await complete([
-				"--",
-				"usage",
-				"build",
-				"",
-			]),
-		).toEqual([]);
+		expect(await complete(["--", "usage", "--since", ""])).toEqual(["7d", "30d", "90d"]);
+		expect(await complete(["--", "usage", "build", ""])).toEqual([]);
 	});
 });
 
 describe("__complete: values and flags from the registry", () => {
 	test("after a task name: its own flags and the runner flags that may follow it", async () => {
-		const values = await complete([
-			"--",
-			"greet",
-			"--",
-		]);
+		const values = await complete(["--", "greet", "--"]);
 		expect(values).toContain("--name");
 		expect(values).toContain("--mode");
 		expect(values).toContain("--yes");
@@ -367,44 +216,17 @@ describe("__complete: values and flags from the registry", () => {
 	});
 
 	test("`--flag=` completes in the same form", async () => {
-		expect(
-			await complete([
-				"--",
-				"--output-logs=e",
-			]),
-		).toEqual([
-			"--output-logs=errors-only",
-		]);
-		expect(
-			await complete([
-				"--",
-				"--dry=",
-			]),
-		).toEqual([
-			"--dry=json",
-		]);
+		expect(await complete(["--", "--output-logs=e"])).toEqual(["--output-logs=errors-only"]);
+		expect(await complete(["--", "--dry="])).toEqual(["--dry=json"]);
 	});
 
 	test("an optional-value flag never takes the next word, so tasks follow it", async () => {
-		const values = await complete([
-			"--",
-			"--affected",
-			"",
-		]);
+		const values = await complete(["--", "--affected", ""]);
 		expect(values).toContain("build");
 	});
 
 	test("a command with actions offers them: skill", async () => {
-		expect(
-			await complete([
-				"--",
-				"skill",
-				"",
-			]),
-		).toEqual([
-			"install",
-			"path",
-		]);
+		expect(await complete(["--", "skill", ""])).toEqual(["install", "path"]);
 	});
 });
 
@@ -414,38 +236,23 @@ describe("__complete: values and flags from the registry", () => {
  * PATH is cut to a fake bunx that leaves a marker, plus the system dirs.
  */
 const SYSTEM_PATH = "/usr/bin:/bin";
-const noGlobalDun =
-	Bun.which("dun", {
-		PATH: SYSTEM_PATH,
-	}) === null;
+const noGlobalDun = Bun.which("dun", { PATH: SYSTEM_PATH }) === null;
 
-function sandbox(withLocalBin: boolean): {
-	cwd: string;
-	path: string;
-	marker: string;
-} {
+function sandbox(withLocalBin: boolean): { cwd: string; path: string; marker: string } {
 	const project = copyFixture("basic");
 	const cwd = join(project, "nested", "deeper");
-	mkdirSync(cwd, {
-		recursive: true,
-	});
+	mkdirSync(cwd, { recursive: true });
 	const fake = mkdtempSync(join(tmpdir(), "dun-fakebin-"));
 	const marker = join(fake, "bunx-called");
 	writeFileSync(join(fake, "bunx"), `#!/bin/sh\ntouch "${marker}"\n`);
 	chmodSync(join(fake, "bunx"), 0o755);
 	if (withLocalBin) {
 		const bin = join(project, "node_modules", ".bin");
-		mkdirSync(bin, {
-			recursive: true,
-		});
+		mkdirSync(bin, { recursive: true });
 		writeFileSync(join(bin, "dun"), `#!/bin/sh\nexec "${process.execPath}" "${CLI}" "$@"\n`);
 		chmodSync(join(bin, "dun"), 0o755);
 	}
-	return {
-		cwd,
-		path: `${fake}:${SYSTEM_PATH}`,
-		marker,
-	};
+	return { cwd, path: `${fake}:${SYSTEM_PATH}`, marker };
 }
 
 async function shellOutput(argv: string[], cwd: string, path: string): Promise<string[]> {
@@ -453,12 +260,7 @@ async function shellOutput(argv: string[], cwd: string, path: string): Promise<s
 		cwd,
 		stdout: "pipe",
 		stderr: "pipe",
-		env: {
-			HOME: cwd,
-			PATH: path,
-			NO_COLOR: "1",
-			DUN_SCRIPT: await scriptFor(argv[0] as string),
-		},
+		env: { HOME: cwd, PATH: path, NO_COLOR: "1", DUN_SCRIPT: await scriptFor(argv[0] as string) },
 	});
 	const [stdout, stderr, exitCode] = await Promise.all([
 		new Response(proc.stdout).text(),
@@ -477,18 +279,10 @@ async function scriptFor(shell: string): Promise<string> {
 	if (cached !== undefined) {
 		return cached;
 	}
-	const proc = Bun.spawn(
-		[
-			process.execPath,
-			CLI,
-			"completion",
-			name,
-		],
-		{
-			stdout: "pipe",
-			stderr: "ignore",
-		},
-	);
+	const proc = Bun.spawn([process.execPath, CLI, "completion", name], {
+		stdout: "pipe",
+		stderr: "ignore",
+	});
 	const text = await new Response(proc.stdout).text();
 	await proc.exited;
 	scripts.set(name, text);
@@ -515,58 +309,36 @@ _dun
 true
 `;
 
-describe.skipIf(!noGlobalDun || process.platform === "win32")("completion scripts never call bunx", () => {
-	for (const [shell, argv] of [
-		[
-			"bash",
-			[
-				"bash",
-				"--norc",
-				"--noprofile",
-				"-c",
-				BASH_RESOLVE,
-			],
-		],
-		[
-			"zsh",
-			[
-				"zsh",
-				"-fc",
-				ZSH_RESOLVE,
-			],
-		],
-	] as const) {
-		describe.skipIf(Bun.which(shell) === null)(shell, () => {
-			test("without a global dun, the nearest node_modules/.bin/dun answers", async () => {
-				const box = sandbox(true);
-				const offered = await shellOutput(
-					[
-						Bun.which(shell) as string,
-						...argv.slice(1),
-					],
-					box.cwd,
-					box.path,
-				);
-				expect(offered.map((line) => line.split(":")[0])).toEqual([
-					"greet",
-					"graph",
-				]);
-				expect(existsSync(box.marker)).toBe(false);
-			});
+describe.skipIf(!noGlobalDun || process.platform === "win32")(
+	"completion scripts never call bunx",
+	() => {
+		for (const [shell, argv] of [
+			["bash", ["bash", "--norc", "--noprofile", "-c", BASH_RESOLVE]],
+			["zsh", ["zsh", "-fc", ZSH_RESOLVE]],
+		] as const) {
+			describe.skipIf(Bun.which(shell) === null)(shell, () => {
+				test("without a global dun, the nearest node_modules/.bin/dun answers", async () => {
+					const box = sandbox(true);
+					const offered = await shellOutput(
+						[Bun.which(shell) as string, ...argv.slice(1)],
+						box.cwd,
+						box.path,
+					);
+					expect(offered.map((line) => line.split(":")[0])).toEqual(["greet", "graph"]);
+					expect(existsSync(box.marker)).toBe(false);
+				});
 
-			test("with neither, nothing is offered and bunx is not run", async () => {
-				const box = sandbox(false);
-				const offered = await shellOutput(
-					[
-						Bun.which(shell) as string,
-						...argv.slice(1),
-					],
-					box.cwd,
-					box.path,
-				);
-				expect(offered).toEqual([]);
-				expect(existsSync(box.marker)).toBe(false);
+				test("with neither, nothing is offered and bunx is not run", async () => {
+					const box = sandbox(false);
+					const offered = await shellOutput(
+						[Bun.which(shell) as string, ...argv.slice(1)],
+						box.cwd,
+						box.path,
+					);
+					expect(offered).toEqual([]);
+					expect(existsSync(box.marker)).toBe(false);
+				});
 			});
-		});
-	}
-});
+		}
+	},
+);

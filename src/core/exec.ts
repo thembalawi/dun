@@ -6,6 +6,7 @@
 
 import { existsSync } from "node:fs";
 import { delimiter, dirname, join, resolve } from "node:path";
+
 import type { Exec } from "~/types";
 
 /**
@@ -13,7 +14,10 @@ import type { Exec } from "~/types";
  * PATH — so `tsc` / `biome` work in commands the way they do in package.json
  * scripts, even when dun itself was not started through bun/bunx.
  */
-export function withBinPath(env: Record<string, string | undefined>, cwd: string): Record<string, string | undefined> {
+export function withBinPath(
+	env: Record<string, string | undefined>,
+	cwd: string,
+): Record<string, string | undefined> {
 	const bins: string[] = [];
 	let dir = resolve(cwd);
 	for (;;) {
@@ -38,17 +42,13 @@ export function withBinPath(env: Record<string, string | undefined>, cwd: string
 	if (fresh.length === 0) {
 		return env;
 	}
-	return {
-		...env,
-		[key]: [
-			...fresh,
-			...parts,
-		].join(delimiter),
-	};
+	return { ...env, [key]: [...fresh, ...parts].join(delimiter) };
 }
 
 /** Drop unset keys: a spawn env holds strings only. */
-export function cleanEnv(env: Readonly<Record<string, string | undefined>>): Record<string, string> {
+export function cleanEnv(
+	env: Readonly<Record<string, string | undefined>>,
+): Record<string, string> {
 	const out: Record<string, string> = {};
 	for (const [key, value] of Object.entries(env)) {
 		if (value !== undefined) {
@@ -59,15 +59,11 @@ export function cleanEnv(env: Readonly<Record<string, string | undefined>>): Rec
 }
 
 /** The environment a task's child process runs with: its resolved env plus `node_modules/.bin` on PATH. */
-export function taskEnv(env: Readonly<Record<string, string | undefined>>, cwd: string): Record<string, string> {
-	return cleanEnv(
-		withBinPath(
-			{
-				...env,
-			},
-			cwd,
-		),
-	);
+export function taskEnv(
+	env: Readonly<Record<string, string | undefined>>,
+	cwd: string,
+): Record<string, string> {
+	return cleanEnv(withBinPath({ ...env }, cwd));
 }
 
 type SpawnInput = "inherit" | "ignore" | Blob;
@@ -76,9 +72,7 @@ function stdinFor(input: string | Uint8Array | Blob): SpawnInput {
 	if (input === "inherit" || input === "ignore" || input instanceof Blob) {
 		return input;
 	}
-	return new Blob([
-		input,
-	]);
+	return new Blob([input]);
 }
 
 /**
@@ -87,7 +81,11 @@ function stdinFor(input: string | Uint8Array | Blob): SpawnInput {
  * and the call rejects. A non-zero exit throws `<argv0> exited with code N`
  * unless `nothrow`.
  */
-export function makeExec(cwd: string, env: Readonly<Record<string, string | undefined>>, signal: AbortSignal): Exec {
+export function makeExec(
+	cwd: string,
+	env: Readonly<Record<string, string | undefined>>,
+	signal: AbortSignal,
+): Exec {
 	const defaultEnv = taskEnv(env, cwd);
 	return async (argv, options = {}) => {
 		const program = argv[0];
@@ -98,24 +96,17 @@ export function makeExec(cwd: string, env: Readonly<Record<string, string | unde
 			throw new Error(`${program} was not started: the task was aborted`);
 		}
 		const output = options.stdout === "pipe" ? "pipe" : "inherit";
-		const proc = Bun.spawn(
-			[
-				...argv,
-			],
-			{
-				cwd: options.cwd ?? cwd,
-				env: options.env ?? defaultEnv,
-				stdin: stdinFor(options.stdin ?? "ignore"),
-				stdout: output,
-				stderr: output,
-			},
-		);
+		const proc = Bun.spawn([...argv], {
+			cwd: options.cwd ?? cwd,
+			env: options.env ?? defaultEnv,
+			stdin: stdinFor(options.stdin ?? "ignore"),
+			stdout: output,
+			stderr: output,
+		});
 		const onAbort = (): void => {
 			proc.kill();
 		};
-		signal.addEventListener("abort", onAbort, {
-			once: true,
-		});
+		signal.addEventListener("abort", onAbort, { once: true });
 		try {
 			const [stdout, stderr, exitCode] = await Promise.all([
 				proc.stdout instanceof ReadableStream ? new Response(proc.stdout).text() : "",
@@ -128,11 +119,7 @@ export function makeExec(cwd: string, env: Readonly<Record<string, string | unde
 			if (exitCode !== 0 && options.nothrow !== true) {
 				throw new Error(`${program} exited with code ${exitCode}`);
 			}
-			return {
-				exitCode,
-				stdout,
-				stderr,
-			};
+			return { exitCode, stdout, stderr };
 		} finally {
 			signal.removeEventListener("abort", onAbort);
 		}

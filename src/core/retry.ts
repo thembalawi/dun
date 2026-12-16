@@ -28,8 +28,6 @@ export function sleepAbortable(ms: number, signal: AbortSignal): Promise<boolean
 			clearTimeout(timer);
 			resolve(false);
 		};
-		signal.addEventListener("abort", onAbort, {
-			once: true,
-		});
+		signal.addEventListener("abort", onAbort, { once: true });
 	});
 }

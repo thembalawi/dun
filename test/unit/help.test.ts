@@ -1,10 +1,12 @@
 /** `--help` and the reference, rendered from the registry. */
 
 import { describe, expect, test } from "bun:test";
+
 import { argUsage, flagLabel, reference, renderCommandHelp, renderHelp } from "~/cli/help";
 import { FLAGS, type FlagSpec } from "~/cli/registry";
 
-const flag = (name: string): FlagSpec => (FLAGS as readonly FlagSpec[]).find((f) => f.name === name) as FlagSpec;
+const flag = (name: string): FlagSpec =>
+	(FLAGS as readonly FlagSpec[]).find((f) => f.name === name) as FlagSpec;
 
 describe("help", () => {
 	test("flag labels: short alias, value placeholder, choices, optional values", () => {
@@ -16,22 +18,12 @@ describe("help", () => {
 	});
 
 	test("argument usage", () => {
-		expect(
-			argUsage({
-				name: "task",
-				values: "tasks",
-				required: true,
-				variadic: true,
-			}),
-		).toBe("<task...>");
-		expect(
-			argUsage({
-				name: "run",
-				values: "bg-runs",
-				required: false,
-				variadic: false,
-			}),
-		).toBe("[run]");
+		expect(argUsage({ name: "task", values: "tasks", required: true, variadic: true })).toBe(
+			"<task...>",
+		);
+		expect(argUsage({ name: "run", values: "bg-runs", required: false, variadic: false })).toBe(
+			"[run]",
+		);
 	});
 
 	test("the global help: groups, flags, the after-task note, environment", () => {
@@ -69,6 +61,8 @@ describe("help", () => {
 		expect(JSON.parse(JSON.stringify(ref))).toEqual(ref);
 		expect(ref.commands.some((command) => command.name === "__complete")).toBe(false);
 		expect(ref.flags.find((f) => f.name === "reveal")?.label).toBe("--reveal");
-		expect(ref.env.every((variable) => variable.kind === "read" || variable.kind === "set")).toBe(true);
+		expect(ref.env.every((variable) => variable.kind === "read" || variable.kind === "set")).toBe(
+			true,
+		);
 	});
 });

@@ -33,9 +33,7 @@ describe("skills/dun", () => {
 	});
 
 	test("ships in the npm package", () => {
-		const pkg = JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8")) as {
-			files: string[];
-		};
+		const pkg = JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8")) as { files: string[] };
 		expect(pkg.files).toContain("skills");
 	});
 });

@@ -55,9 +55,7 @@ export function startReadyWait(probe: ReadyProbe, signal: AbortSignal): ReadyWai
 	const deadline = setTimeout(() => settle(false), budget);
 	cleanups.push(() => clearTimeout(deadline));
 	const onAbort = (): void => settle(false);
-	signal.addEventListener("abort", onAbort, {
-		once: true,
-	});
+	signal.addEventListener("abort", onAbort, { once: true });
 	cleanups.push(() => signal.removeEventListener("abort", onAbort));
 	if (signal.aborted) {
 		settle(false);
@@ -77,15 +75,7 @@ export function startReadyWait(probe: ReadyProbe, signal: AbortSignal): ReadyWai
 		pollPort(probe.host ?? "127.0.0.1", probe.port, () => settled, settle, cleanups);
 	}
 
-	return {
-		done,
-		...(onLine !== undefined
-			? {
-					onLine,
-				}
-			: {}),
-		describe: describeProbe(probe),
-	};
+	return { done, ...(onLine !== undefined ? { onLine } : {}), describe: describeProbe(probe) };
 }
 
 function scheduleRetry(fn: () => void, isSettled: () => boolean, cleanups: (() => void)[]): void {
@@ -110,9 +100,7 @@ function pollUrl(
 			clearTimeout(timer);
 			perAttempt.abort();
 		});
-		fetch(url, {
-			signal: perAttempt.signal,
-		})
+		fetch(url, { signal: perAttempt.signal })
 			.then((res) => {
 				clearTimeout(timer);
 				if (isSettled()) {

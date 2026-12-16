@@ -29,13 +29,7 @@ export interface RunReport {
 	startedAt: string;
 	/** Planned topological order. */
 	tasks: ReportTask[];
-	summary: {
-		ok: number;
-		failed: number;
-		skipped: number;
-		cached: number;
-		running: number;
-	};
+	summary: { ok: number; failed: number; skipped: number; cached: number; running: number };
 	timing: {
 		totalMs: number;
 		criticalPathMs: number;
@@ -102,26 +96,14 @@ export function buildReport(opts: BuildReportOptions): RunReport {
 			status,
 			durationMs: result?.durationMs ?? 0,
 			...(result?.startedAt !== undefined
-				? {
-						startMs: Math.max(0, Math.round(result.startedAt - opts.runStart)),
-					}
+				? { startMs: Math.max(0, Math.round(result.startedAt - opts.runStart)) }
 				: {}),
 			...(result?.endedAt !== undefined && !running
-				? {
-						endMs: Math.max(0, Math.round(result.endedAt - opts.runStart)),
-					}
+				? { endMs: Math.max(0, Math.round(result.endedAt - opts.runStart)) }
 				: {}),
 			cache,
-			...(result?.error !== undefined && !running
-				? {
-						error: result.error,
-					}
-				: {}),
-			...(result?.attempts !== undefined
-				? {
-						attempts: result.attempts,
-					}
-				: {}),
+			...(result?.error !== undefined && !running ? { error: result.error } : {}),
+			...(result?.attempts !== undefined ? { attempts: result.attempts } : {}),
 		});
 	}
 
@@ -162,10 +144,7 @@ export function buildReport(opts: BuildReportOptions): RunReport {
 export function criticalPath(
 	planned: readonly Task[],
 	durationOf: (name: string) => number | undefined,
-): {
-	totalMs: number;
-	path: string[];
-} {
+): { totalMs: number; path: string[] } {
 	const finish = new Map<string, number>();
 	const pred = new Map<string, string | undefined>();
 	let best: string | undefined;
@@ -198,10 +177,7 @@ export function criticalPath(
 	for (let current = best; current !== undefined; current = pred.get(current)) {
 		path.unshift(current);
 	}
-	return {
-		totalMs: Math.max(0, Math.round(bestMs)),
-		path,
-	};
+	return { totalMs: Math.max(0, Math.round(bestMs)), path };
 }
 
 /** Greedy interval lane assignment: lowest lane whose last endMs <= startMs. */
@@ -227,16 +203,7 @@ export function assignLanes(tasks: readonly ReportTask[]): Map<string, number> {
 /** Chrome trace-event JSON (open in chrome://tracing or Perfetto). */
 export function toChromeTrace(report: RunReport): unknown[] {
 	const lanes = assignLanes(report.tasks);
-	const events: unknown[] = [
-		{
-			name: "process_name",
-			ph: "M",
-			pid: 1,
-			args: {
-				name: "dun",
-			},
-		},
-	];
+	const events: unknown[] = [{ name: "process_name", ph: "M", pid: 1, args: { name: "dun" } }];
 	for (const task of report.tasks) {
 		if (task.startMs === undefined) {
 			continue;
@@ -250,11 +217,7 @@ export function toChromeTrace(report: RunReport): unknown[] {
 			dur: Math.max(1, Math.round((endMs - task.startMs) * 1000)),
 			pid: 1,
 			tid: lanes.get(task.name) ?? 0,
-			args: {
-				status: task.status,
-				cache: task.cache,
-				durationMs: task.durationMs,
-			},
+			args: { status: task.status, cache: task.cache, durationMs: task.durationMs },
 		});
 	}
 	return events;
@@ -324,11 +287,7 @@ export function resumeCommand(input: ResumeInput): string | undefined {
 	if (target === undefined || target.steps.length === 0) {
 		return undefined;
 	}
-	if (
-		![
-			...results.values(),
-		].some((result) => result.status === "failed")
-	) {
+	if (![...results.values()].some((result) => result.status === "failed")) {
 		return undefined;
 	}
 	const step = target.steps.find((name) => results.get(name)?.status !== "ok");
@@ -337,28 +296,13 @@ export function resumeCommand(input: ResumeInput): string | undefined {
 	}
 	const words = [
 		input.bin,
-		...(input.mode !== "" && input.mode !== input.defaultMode
-			? [
-					"--mode",
-					input.mode,
-				]
-			: []),
+		...(input.mode !== "" && input.mode !== input.defaultMode ? ["--mode", input.mode] : []),
 		"--from",
 		step,
-		...(input.until !== undefined
-			? [
-					"--until",
-					input.until,
-				]
-			: []),
+		...(input.until !== undefined ? ["--until", input.until] : []),
 		target.name,
 		...input.targetArgv,
-		...(input.rest.length > 0
-			? [
-					"--",
-					...input.rest,
-				]
-			: []),
+		...(input.rest.length > 0 ? ["--", ...input.rest] : []),
 	];
 	return words.map(quoteWord).join(" ");
 }

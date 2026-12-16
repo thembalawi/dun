@@ -13,12 +13,7 @@
 import { DunError, EXIT } from "~/core/errors";
 
 /** The shells `dun completion` writes a script for. */
-export const SHELLS = [
-	"bash",
-	"zsh",
-	"fish",
-	"powershell",
-] as const;
+export const SHELLS = ["bash", "zsh", "fish", "powershell"] as const;
 
 // `_get_comp_words_by_ref -n :` (bash-completion) keeps `db:reset` one word;
 // without bash-completion, COMP_WORDBREAKS splits it and only bare names work.

@@ -3,6 +3,7 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+
 import { packProblems, packTargets } from "../../scripts/check-pack";
 
 const pkg = JSON.parse(readFileSync(join(import.meta.dir, "..", "..", "package.json"), "utf8")) as {
@@ -28,19 +29,12 @@ describe("check-pack", () => {
 				pkg,
 				complete.filter((entry) => entry !== "package/dist/reference.json"),
 			),
-		).toEqual([
-			"missing dist/reference.json (named by package.json exports or bin)",
-		]);
+		).toEqual(["missing dist/reference.json (named by package.json exports or bin)"]);
 	});
 
 	test("a source map in the tarball fails", () => {
 		const complete = packTargets(pkg).map((path) => `package/${path}`);
-		expect(
-			packProblems(pkg, [
-				...complete,
-				"package/dist/cli.js.map",
-			]),
-		).toEqual([
+		expect(packProblems(pkg, [...complete, "package/dist/cli.js.map"])).toEqual([
 			"ships the source map dist/cli.js.map",
 		]);
 	});
@@ -49,19 +43,8 @@ describe("check-pack", () => {
 		expect(
 			packTargets({
 				bin: "./bin/x.js",
-				exports: {
-					".": {
-						import: {
-							types: "./a.d.ts",
-							default: "./a.js",
-						},
-					},
-				},
+				exports: { ".": { import: { types: "./a.d.ts", default: "./a.js" } } },
 			}),
-		).toEqual([
-			"a.d.ts",
-			"a.js",
-			"bin/x.js",
-		]);
+		).toEqual(["a.d.ts", "a.js", "bin/x.js"]);
 	});
 });

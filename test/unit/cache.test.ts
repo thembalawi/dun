@@ -1,10 +1,20 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+	existsSync,
+	mkdirSync,
+	mkdtempSync,
+	readdirSync,
+	readFileSync,
+	rmSync,
+	writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+
 import type { FingerprintInputs } from "~/core/cache";
 import { cacheable, checkCache, diagnoseCache, writeCache } from "~/core/cache";
 import type { Task } from "~/core/model";
+
 import { initGit } from "../integration/helpers";
 import { TASK_EXTRAS } from "./task-extras";
 
@@ -15,10 +25,7 @@ function dropStore(root: string): void {
 	const cache = join(root, ".dun", "cache");
 	for (const entry of readdirSync(cache)) {
 		if (!entry.endsWith(".json")) {
-			rmSync(join(cache, entry), {
-				recursive: true,
-				force: true,
-			});
+			rmSync(join(cache, entry), { recursive: true, force: true });
 		}
 	}
 }
@@ -33,9 +40,7 @@ function makeTask(overrides: Partial<Task> = {}): Task {
 		depEdges: [],
 		env: undefined,
 		args: {},
-		inputs: [
-			"src/**/*.txt",
-		],
+		inputs: ["src/**/*.txt"],
 		outputs: [],
 		watch: [],
 		persistent: false,
@@ -61,38 +66,25 @@ const baseInputs = (): FingerprintInputs => ({
 
 /** Stands in for a Standard Schema: the cache only asks whether `env` is one. */
 const SCHEMA = {
-	"~standard": {
-		version: 1,
-		vendor: "test",
-		validate: (value: unknown) => ({
-			value,
-		}),
-	},
+	"~standard": { version: 1, vendor: "test", validate: (value: unknown) => ({ value }) },
 } as unknown as Task["env"];
 
 beforeEach(() => {
 	dir = mkdtempSync(join(tmpdir(), "dun-cache-unit-"));
-	mkdirSync(join(dir, "src"), {
-		recursive: true,
-	});
+	mkdirSync(join(dir, "src"), { recursive: true });
 	writeFileSync(join(dir, "src", "a.txt"), "alpha");
 });
 
 afterEach(() => {
-	rmSync(dir, {
-		recursive: true,
-		force: true,
-	});
+	rmSync(dir, { recursive: true, force: true });
 });
 
 /** Run `body` with process env keys set (undefined deletes), restoring them afterwards. */
-async function withEnv(values: Record<string, string | undefined>, body: () => Promise<void>): Promise<void> {
-	const saved = Object.fromEntries(
-		Object.keys(values).map((key) => [
-			key,
-			process.env[key],
-		]),
-	);
+async function withEnv(
+	values: Record<string, string | undefined>,
+	body: () => Promise<void>,
+): Promise<void> {
+	const saved = Object.fromEntries(Object.keys(values).map((key) => [key, process.env[key]]));
 	const apply = (next: Record<string, string | undefined>): void => {
 		for (const [key, value] of Object.entries(next)) {
 			if (value === undefined) {
@@ -119,27 +111,9 @@ async function primed(task: Task, inputs: FingerprintInputs = baseInputs()): Pro
 describe("cacheable", () => {
 	test("requires inputs, a run body, and non-persistence", () => {
 		expect(cacheable(makeTask())).toBe(true);
-		expect(
-			cacheable(
-				makeTask({
-					inputs: [],
-				}),
-			),
-		).toBe(false);
-		expect(
-			cacheable(
-				makeTask({
-					run: undefined,
-				}),
-			),
-		).toBe(false);
-		expect(
-			cacheable(
-				makeTask({
-					persistent: true,
-				}),
-			),
-		).toBe(false);
+		expect(cacheable(makeTask({ inputs: [] }))).toBe(false);
+		expect(cacheable(makeTask({ run: undefined }))).toBe(false);
+		expect(cacheable(makeTask({ persistent: true }))).toBe(false);
 	});
 });
 
@@ -149,14 +123,10 @@ describe("checkCache", () => {
 		const cold = await checkCache(dir, task, baseInputs(), false);
 		expect(cold.hit).toBe(false);
 
-		await writeCache(dir, task, cold, {
-			answer: 42,
-		});
+		await writeCache(dir, task, cold, { answer: 42 });
 		const warm = await checkCache(dir, task, baseInputs(), false);
 		expect(warm.hit).toBe(true);
-		expect(warm.previousOutput).toEqual({
-			answer: 42,
-		});
+		expect(warm.previousOutput).toEqual({ answer: 42 });
 
 		writeFileSync(join(dir, "src", "a.txt"), "alpha-changed");
 		const stale = await checkCache(dir, task, baseInputs(), false);
@@ -174,20 +144,14 @@ describe("checkCache", () => {
 	});
 
 	test("missing declared outputs are restored from the store on a fingerprint match", async () => {
-		const task = makeTask({
-			outputs: [
-				"out/**",
-			],
-		});
+		const task = makeTask({ outputs: ["out/**"] });
 		mkdirSync(join(dir, "out"));
 		writeFileSync(join(dir, "out", "bundle.js"), "bundled");
 		const cold = await checkCache(dir, task, baseInputs(), false);
 		await writeCache(dir, task, cold);
 		expect((await checkCache(dir, task, baseInputs(), false)).hit).toBe(true);
 
-		rmSync(join(dir, "out"), {
-			recursive: true,
-		});
+		rmSync(join(dir, "out"), { recursive: true });
 		const preview = await checkCache(dir, task, baseInputs(), false, false);
 		expect(preview.hit).toBe(true);
 		expect(existsSync(join(dir, "out", "bundle.js"))).toBe(false); // previews never write
@@ -199,62 +163,26 @@ describe("checkCache", () => {
 	});
 
 	test("missing outputs with no stored copy turn a fingerprint match into a miss", async () => {
-		const task = makeTask({
-			outputs: [
-				"out/**",
-			],
-		});
+		const task = makeTask({ outputs: ["out/**"] });
 		mkdirSync(join(dir, "out"));
 		writeFileSync(join(dir, "out", "bundle.js"), "x");
 		const cold = await checkCache(dir, task, baseInputs(), false);
 		await writeCache(dir, task, cold);
 		dropStore(dir);
-		rmSync(join(dir, "out"), {
-			recursive: true,
-		});
+		rmSync(join(dir, "out"), { recursive: true });
 		expect((await checkCache(dir, task, baseInputs(), false)).hit).toBe(false);
 	});
 
 	test("every fingerprint input component invalidates independently", async () => {
-		const task = makeTask({
-			env: SCHEMA,
-		});
+		const task = makeTask({ env: SCHEMA });
 		const base = await checkCache(dir, task, baseInputs(), false);
 		const variants: FingerprintInputs[] = [
-			{
-				...baseInputs(),
-				envOutput: {
-					KEY: "v",
-				},
-			},
-			{
-				...baseInputs(),
-				mode: "prod",
-			},
-			{
-				...baseInputs(),
-				args: {
-					mode: "prod",
-				},
-			},
-			{
-				...baseInputs(),
-				rest: [
-					"--bail",
-				],
-			},
-			{
-				...baseInputs(),
-				depFingerprints: [
-					"abc",
-				],
-			},
-			{
-				...baseInputs(),
-				depOutputs: [
-					'{"v":1}',
-				],
-			},
+			{ ...baseInputs(), envOutput: { KEY: "v" } },
+			{ ...baseInputs(), mode: "prod" },
+			{ ...baseInputs(), args: { mode: "prod" } },
+			{ ...baseInputs(), rest: ["--bail"] },
+			{ ...baseInputs(), depFingerprints: ["abc"] },
+			{ ...baseInputs(), depOutputs: ['{"v":1}'] },
 		];
 		for (const inputs of variants) {
 			expect((await checkCache(dir, task, inputs, false)).fingerprint).not.toBe(base.fingerprint);
@@ -288,30 +216,18 @@ describe("diagnoseCache", () => {
 		const inputsChanged = diagnosis.reasons.find((r) => r.kind === "inputs-changed");
 		expect(inputsChanged).toEqual({
 			kind: "inputs-changed",
-			added: [
-				"src/b.txt",
-			],
+			added: ["src/b.txt"],
 			removed: [],
-			modified: [
-				"src/a.txt",
-			],
+			modified: ["src/a.txt"],
 		});
 	});
 
 	test("env / deps / dep-outputs changes are attributed to their component", async () => {
-		const task = makeTask({
-			env: SCHEMA,
-		});
+		const task = makeTask({ env: SCHEMA });
 		const cold = await checkCache(
 			dir,
 			task,
-			{
-				...baseInputs(),
-				envOutput: {
-					X: 1,
-					Y: "same",
-				},
-			},
+			{ ...baseInputs(), envOutput: { X: 1, Y: "same" } },
 			false,
 		);
 		await writeCache(dir, task, cold);
@@ -319,63 +235,26 @@ describe("diagnoseCache", () => {
 		const env = await diagnoseCache(
 			dir,
 			task,
-			{
-				...baseInputs(),
-				envOutput: {
-					X: 2,
-					Y: "same",
-					Z: true,
-				},
-			},
+			{ ...baseInputs(), envOutput: { X: 2, Y: "same", Z: true } },
 			false,
 		);
-		expect(env.reasons).toEqual([
-			{
-				kind: "env-changed",
-				keys: [
-					"X",
-					"Z",
-				],
-			},
-		]);
+		expect(env.reasons).toEqual([{ kind: "env-changed", keys: ["X", "Z"] }]);
 
 		const deps = await diagnoseCache(
 			dir,
 			task,
-			{
-				...baseInputs(),
-				envOutput: {
-					X: 1,
-					Y: "same",
-				},
-				depFingerprints: [
-					"f1",
-				],
-			},
+			{ ...baseInputs(), envOutput: { X: 1, Y: "same" }, depFingerprints: ["f1"] },
 			false,
 		);
-		expect(deps.reasons.map((r) => r.kind)).toEqual([
-			"deps-changed",
-		]);
+		expect(deps.reasons.map((r) => r.kind)).toEqual(["deps-changed"]);
 
 		const depOutputs = await diagnoseCache(
 			dir,
 			task,
-			{
-				...baseInputs(),
-				envOutput: {
-					X: 1,
-					Y: "same",
-				},
-				depOutputs: [
-					'"new"',
-				],
-			},
+			{ ...baseInputs(), envOutput: { X: 1, Y: "same" }, depOutputs: ['"new"'] },
 			false,
 		);
-		expect(depOutputs.reasons.map((r) => r.kind)).toEqual([
-			"dep-outputs-changed",
-		]);
+		expect(depOutputs.reasons.map((r) => r.kind)).toEqual(["dep-outputs-changed"]);
 	});
 
 	test("force is reported alongside the real state", async () => {
@@ -384,82 +263,43 @@ describe("diagnoseCache", () => {
 		await writeCache(dir, task, cold);
 		const diagnosis = await diagnoseCache(dir, task, baseInputs(), true);
 		expect(diagnosis.hit).toBe(false);
-		expect(diagnosis.reasons).toEqual([
-			{
-				kind: "forced",
-			},
-		]);
+		expect(diagnosis.reasons).toEqual([{ kind: "forced" }]);
 	});
 
 	test("outputs-missing is diagnosed on a fingerprint match", async () => {
-		const task = makeTask({
-			outputs: [
-				"out/**",
-			],
-		});
+		const task = makeTask({ outputs: ["out/**"] });
 		mkdirSync(join(dir, "out"));
 		writeFileSync(join(dir, "out", "x"), "x");
 		const cold = await checkCache(dir, task, baseInputs(), false);
 		await writeCache(dir, task, cold);
 		dropStore(dir);
-		rmSync(join(dir, "out"), {
-			recursive: true,
-		});
+		rmSync(join(dir, "out"), { recursive: true });
 		const diagnosis = await diagnoseCache(dir, task, baseInputs(), false);
-		expect(diagnosis.reasons.map((r) => r.kind)).toEqual([
-			"outputs-missing",
-		]);
+		expect(diagnosis.reasons.map((r) => r.kind)).toEqual(["outputs-missing"]);
 	});
 });
 
 describe("the mode is in the key", () => {
 	test("a mode change misses and is named with both modes", async () => {
 		const task = makeTask();
-		await primed(task, {
-			...baseInputs(),
-			mode: "dev",
-		});
-		const prod = {
-			...baseInputs(),
-			mode: "prod",
-		};
+		await primed(task, { ...baseInputs(), mode: "dev" });
+		const prod = { ...baseInputs(), mode: "prod" };
 		expect((await checkCache(dir, task, prod, false)).hit).toBe(false);
 		const diagnosis = await diagnoseCache(dir, task, prod, false);
-		expect(diagnosis.reasons).toEqual([
-			{
-				kind: "mode-changed",
-				previous: "dev",
-				current: "prod",
-			},
-		]);
+		expect(diagnosis.reasons).toEqual([{ kind: "mode-changed", previous: "dev", current: "prod" }]);
 	});
 
 	test("without an explicit mode, the run's DUN_MODE is used", async () => {
 		const task = makeTask();
-		const inputs = {
-			...baseInputs(),
-			mode: undefined,
-		};
-		await withEnv(
-			{
-				DUN_MODE: "dev",
-			},
-			async () => {
-				await primed(task, inputs);
-			},
-		);
-		await withEnv(
-			{
-				DUN_MODE: "prod",
-			},
-			async () => {
-				const diagnosis = await diagnoseCache(dir, task, inputs, false);
-				expect(diagnosis.hit).toBe(false);
-				expect(diagnosis.reasons.map((r) => r.kind)).toEqual([
-					"mode-changed",
-				]);
-			},
-		);
+		const inputs = { ...baseInputs(), mode: undefined };
+		await withEnv({ DUN_MODE: "dev" }, async () => {
+			await primed(task, inputs);
+		});
+		await withEnv({ DUN_MODE: "prod" }, async () => {
+			const diagnosis = await diagnoseCache(dir, task, inputs, false);
+			expect(diagnosis.hit).toBe(false);
+			expect(diagnosis.reasons.map((r) => r.kind)).toEqual(["mode-changed"]);
+		});
 	});
 });
 
@@ -467,11 +307,7 @@ describe("the env in the key", () => {
 	const A = "DUN_CACHE_UNIT_A";
 	const B = "DUN_CACHE_UNIT_B";
 	const OTHER = "DUN_CACHE_UNIT_OTHER";
-	const clean = {
-		[A]: undefined,
-		[B]: undefined,
-		[OTHER]: undefined,
-	};
+	const clean = { [A]: undefined, [B]: undefined, [OTHER]: undefined };
 
 	test("a task without env: an .env change misses and names the key, never the value", async () => {
 		await withEnv(clean, async () => {
@@ -481,14 +317,7 @@ describe("the env in the key", () => {
 			writeFileSync(join(dir, ".env"), `${A}=two\n${B}=same\n`);
 			const diagnosis = await diagnoseCache(dir, task, baseInputs(), false);
 			expect(diagnosis.hit).toBe(false);
-			expect(diagnosis.reasons).toEqual([
-				{
-					kind: "env-changed",
-					keys: [
-						A,
-					],
-				},
-			]);
+			expect(diagnosis.reasons).toEqual([{ kind: "env-changed", keys: [A] }]);
 			expect(JSON.stringify(diagnosis)).not.toContain("two");
 		});
 	});
@@ -497,38 +326,19 @@ describe("the env in the key", () => {
 		await withEnv(clean, async () => {
 			const task = makeTask();
 			writeFileSync(join(dir, ".env"), `${A}=one\n`);
-			await withEnv(
-				{
-					[OTHER]: "1",
-				},
-				() => primed(task),
-			);
-			await withEnv(
-				{
-					[OTHER]: "2",
-				},
-				async () => {
-					expect((await checkCache(dir, task, baseInputs(), false)).hit).toBe(true);
-				},
-			);
-			await withEnv(
-				{
-					[A]: "from-shell",
-				},
-				async () => {
-					expect((await checkCache(dir, task, baseInputs(), false)).hit).toBe(false);
-				},
-			);
+			await withEnv({ [OTHER]: "1" }, () => primed(task));
+			await withEnv({ [OTHER]: "2" }, async () => {
+				expect((await checkCache(dir, task, baseInputs(), false)).hit).toBe(true);
+			});
+			await withEnv({ [A]: "from-shell" }, async () => {
+				expect((await checkCache(dir, task, baseInputs(), false)).hit).toBe(false);
+			});
 		});
 	});
 
 	test("a task's own env files count", async () => {
 		await withEnv(clean, async () => {
-			const task = makeTask({
-				envFiles: [
-					join(dir, ".env.platform"),
-				],
-			});
+			const task = makeTask({ envFiles: [join(dir, ".env.platform")] });
 			writeFileSync(join(dir, ".env.platform"), `${A}=one\n`);
 			await primed(task);
 			writeFileSync(join(dir, ".env.platform"), `${A}=two\n`);
@@ -538,15 +348,8 @@ describe("the env in the key", () => {
 
 	test("an env key list: only the listed keys count, and env: [] means none", async () => {
 		await withEnv(clean, async () => {
-			const listed = makeTask({
-				envKeys: [
-					A,
-				],
-			});
-			const none = makeTask({
-				name: "none",
-				envKeys: [],
-			});
+			const listed = makeTask({ envKeys: [A] });
+			const none = makeTask({ name: "none", envKeys: [] });
 			writeFileSync(join(dir, ".env"), `${A}=one\n${B}=one\n`);
 			await primed(listed);
 			await primed(none);
@@ -557,30 +360,17 @@ describe("the env in the key", () => {
 
 			writeFileSync(join(dir, ".env"), `${A}=two\n${B}=two\n`);
 			const diagnosis = await diagnoseCache(dir, listed, baseInputs(), false);
-			expect(diagnosis.reasons).toEqual([
-				{
-					kind: "env-changed",
-					keys: [
-						A,
-					],
-				},
-			]);
+			expect(diagnosis.reasons).toEqual([{ kind: "env-changed", keys: [A] }]);
 			expect((await checkCache(dir, none, baseInputs(), false)).hit).toBe(true);
 		});
 	});
 
 	test("an explicit resolved env replaces the derived one", async () => {
-		const task = makeTask({
-			envKeys: [
-				A,
-			],
-		});
+		const task = makeTask({ envKeys: [A] });
 		const resolved = (value: string): FingerprintInputs => ({
 			...baseInputs(),
 			resolvedEnv: {
-				env: {
-					[A]: value,
-				},
+				env: { [A]: value },
 				keys: new Map(),
 				loadedFiles: [],
 				filePaths: [],
@@ -599,16 +389,7 @@ describe("script tasks", () => {
 		const scripts = (build: string, prebuild?: string): void => {
 			writeFileSync(
 				join(dir, "package.json"),
-				JSON.stringify({
-					scripts: {
-						build,
-						...(prebuild === undefined
-							? {}
-							: {
-									prebuild,
-								}),
-					},
-				}),
+				JSON.stringify({ scripts: { build, ...(prebuild === undefined ? {} : { prebuild }) } }),
 			);
 		};
 		scripts("tsc -p .");
@@ -621,9 +402,7 @@ describe("script tasks", () => {
 		await primed(task);
 		scripts("tsc -p tsconfig.build.json");
 		const diagnosis = await diagnoseCache(dir, task, baseInputs(), false);
-		expect(diagnosis.reasons.map((r) => r.kind)).toEqual([
-			"def-changed",
-		]);
+		expect(diagnosis.reasons.map((r) => r.kind)).toEqual(["def-changed"]);
 		await primed(task);
 		scripts("tsc -p tsconfig.build.json", "rm -rf dist");
 		expect((await checkCache(dir, task, baseInputs(), false)).hit).toBe(false);
@@ -631,47 +410,28 @@ describe("script tasks", () => {
 });
 
 describe("the input file set", () => {
-	const broad = () =>
-		makeTask({
-			inputs: [
-				"**/*.txt",
-			],
-		});
+	const broad = () => makeTask({ inputs: ["**/*.txt"] });
 
 	test("outside git: node_modules and the state dir are never hashed unless named", async () => {
-		mkdirSync(join(dir, "node_modules", "pkg"), {
-			recursive: true,
-		});
+		mkdirSync(join(dir, "node_modules", "pkg"), { recursive: true });
 		writeFileSync(join(dir, "node_modules", "pkg", "x.txt"), "dep");
-		mkdirSync(join(dir, ".dun"), {
-			recursive: true,
-		});
+		mkdirSync(join(dir, ".dun"), { recursive: true });
 		writeFileSync(join(dir, ".dun", "state.txt"), "state");
 		const decision = await checkCache(dir, broad(), baseInputs(), false);
-		expect(Object.keys(decision.files)).toEqual([
-			"src/a.txt",
-		]);
+		expect(Object.keys(decision.files)).toEqual(["src/a.txt"]);
 
-		const named = makeTask({
-			inputs: [
-				"node_modules/pkg/**",
-			],
-		});
+		const named = makeTask({ inputs: ["node_modules/pkg/**"] });
 		expect(Object.keys((await checkCache(dir, named, baseInputs(), false)).files)).toEqual([
 			"node_modules/pkg/x.txt",
 		]);
 	});
 
 	test("inside git: node_modules is never hashed, even committed and not ignored", async () => {
-		mkdirSync(join(dir, "node_modules", "pkg"), {
-			recursive: true,
-		});
+		mkdirSync(join(dir, "node_modules", "pkg"), { recursive: true });
 		writeFileSync(join(dir, "node_modules", "pkg", "x.txt"), "dep");
 		expect(await initGit(dir)).toBe(true);
 		const decision = await checkCache(dir, broad(), baseInputs(), false);
-		expect(Object.keys(decision.files)).toEqual([
-			"src/a.txt",
-		]);
+		expect(Object.keys(decision.files)).toEqual(["src/a.txt"]);
 	});
 
 	test("inside git: a new untracked input file is seen and misses; an ignored one is not", async () => {
@@ -691,28 +451,15 @@ describe("the input file set", () => {
 		const diagnosis = await diagnoseCache(dir, task, baseInputs(), false);
 		expect(diagnosis.hit).toBe(false);
 		expect(diagnosis.reasons).toEqual([
-			{
-				kind: "inputs-changed",
-				added: [
-					"src/new.txt",
-				],
-				removed: [],
-				modified: [],
-			},
+			{ kind: "inputs-changed", added: ["src/new.txt"], removed: [], modified: [] },
 		]);
 	});
 
 	test("inside git: a pattern into an ignored directory is read from disk", async () => {
 		expect(await initGit(dir)).toBe(true);
-		mkdirSync(join(dir, "out"), {
-			recursive: true,
-		});
+		mkdirSync(join(dir, "out"), { recursive: true });
 		writeFileSync(join(dir, "out", "bundle.txt"), "built");
-		const task = makeTask({
-			inputs: [
-				"out/**",
-			],
-		});
+		const task = makeTask({ inputs: ["out/**"] });
 		expect(Object.keys((await checkCache(dir, task, baseInputs(), false)).files)).toEqual([
 			"out/bundle.txt",
 		]);

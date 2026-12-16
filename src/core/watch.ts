@@ -13,6 +13,7 @@
 
 import { type FSWatcher, watch as fsWatch, statSync } from "node:fs";
 import { join } from "node:path";
+
 import { expand, invalidateFileLists } from "~/core/globs";
 import { STATE_DIR } from "~/core/identity";
 import { debugLog } from "~/core/logger";
@@ -20,11 +21,7 @@ import { debugLog } from "~/core/logger";
 export const DEBOUNCE_MS = 80;
 export const POLL_MS = 500;
 
-const IGNORED = [
-	"node_modules",
-	".git",
-	STATE_DIR,
-];
+const IGNORED = ["node_modules", ".git", STATE_DIR];
 
 export interface Watcher {
 	close(): void;
@@ -41,7 +38,9 @@ export interface WatchTarget {
 
 function ignored(path: string): boolean {
 	const normalized = path.replaceAll("\\", "/");
-	return IGNORED.some((part) => normalized.includes(`/${part}/`) || normalized.startsWith(`${part}/`));
+	return IGNORED.some(
+		(part) => normalized.includes(`/${part}/`) || normalized.startsWith(`${part}/`),
+	);
 }
 
 /** Absolute, forward-slash paths of every file the targets' patterns select now. */
@@ -69,10 +68,7 @@ function inFileSet(
 	onBatch: (paths: Set<string>) => void,
 ): (paths: Set<string>) => void {
 	const roots = new Set(
-		targets.flatMap((t) => [
-			t.root.replaceAll("\\", "/"),
-			t.base.replaceAll("\\", "/"),
-		]),
+		targets.flatMap((t) => [t.root.replaceAll("\\", "/"), t.base.replaceAll("\\", "/")]),
 	);
 	let known = fileSetOf(targets);
 	let chain: Promise<void> = known.then(() => {});
@@ -111,7 +107,10 @@ function inFileSet(
  * Watch the targets; `onBatch` receives coalesced absolute paths. Falls back
  * to polling when fs.watch is unavailable or DUN_WATCH_POLL=1.
  */
-export function startWatcher(targets: readonly WatchTarget[], onBatch: (paths: Set<string>) => void): Watcher {
+export function startWatcher(
+	targets: readonly WatchTarget[],
+	onBatch: (paths: Set<string>) => void,
+): Watcher {
 	if (process.env.DUN_WATCH_POLL === "1") {
 		return startPoller(targets, onBatch);
 	}
@@ -123,7 +122,10 @@ export function startWatcher(targets: readonly WatchTarget[], onBatch: (paths: S
 	}
 }
 
-function startFsWatcher(targets: readonly WatchTarget[], onBatch: (paths: Set<string>) => void): Watcher {
+function startFsWatcher(
+	targets: readonly WatchTarget[],
+	onBatch: (paths: Set<string>) => void,
+): Watcher {
 	const pending = new Set<string>();
 	let timer: ReturnType<typeof setTimeout> | undefined;
 	const flush = (): void => {
@@ -159,22 +161,16 @@ function startFsWatcher(targets: readonly WatchTarget[], onBatch: (paths: Set<st
 
 	try {
 		for (const target of targets) {
-			const watcher = fsWatch(
-				target.root,
-				{
-					recursive: true,
-				},
-				(_event, filename) => {
-					// A null filename means "something changed" — flag the root itself.
-					const abs = filename === null ? target.root : join(target.root, filename);
-					if (ignored(abs)) {
-						return;
-					}
-					pending.add(abs.replaceAll("\\", "/"));
-					clearTimeout(timer);
-					timer = setTimeout(flush, DEBOUNCE_MS);
-				},
-			);
+			const watcher = fsWatch(target.root, { recursive: true }, (_event, filename) => {
+				// A null filename means "something changed" — flag the root itself.
+				const abs = filename === null ? target.root : join(target.root, filename);
+				if (ignored(abs)) {
+					return;
+				}
+				pending.add(abs.replaceAll("\\", "/"));
+				clearTimeout(timer);
+				timer = setTimeout(flush, DEBOUNCE_MS);
+			});
 			watcher.on("error", onWatcherError);
 			watchers.push(watcher);
 		}
@@ -193,7 +189,10 @@ function startFsWatcher(targets: readonly WatchTarget[], onBatch: (paths: Set<st
 	};
 }
 
-function startPoller(targets: readonly WatchTarget[], onBatch: (paths: Set<string>) => void): Watcher {
+function startPoller(
+	targets: readonly WatchTarget[],
+	onBatch: (paths: Set<string>) => void,
+): Watcher {
 	let closed = false;
 	const known = new Map<string, number>();
 	let primed = false;

@@ -8,6 +8,7 @@
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
+
 import { Glob } from "bun";
 
 export const CLI = join(import.meta.dir, "..", "..", "src", "cli.ts");
@@ -25,7 +26,9 @@ export const ZOD = Bun.resolveSync("zod", import.meta.dir).replaceAll("\\", "/")
 
 /** Point a copied do.ts at absolute paths: the relative `src/index` import (any depth) and "zod". */
 export function rewriteImports(text: string): string {
-	return text.replace(/(["'])(?:\.\.\/)+src\/index\1/, `"${INDEX}"`).replace(/(["'])zod\1/g, `"${ZOD}"`);
+	return text
+		.replace(/(["'])(?:\.\.\/)+src\/index\1/, `"${INDEX}"`)
+		.replace(/(["'])zod\1/g, `"${ZOD}"`);
 }
 
 /**
@@ -37,9 +40,7 @@ export function tempProject(name: string, files: Readonly<Record<string, string>
 	const dir = mkdtempSync(join(tmpdir(), `dun-${name.replaceAll(/[^a-z0-9]/gi, "-")}-`));
 	for (const [rel, text] of Object.entries(files)) {
 		const file = join(dir, rel);
-		mkdirSync(dirname(file), {
-			recursive: true,
-		});
+		mkdirSync(dirname(file), { recursive: true });
 		writeFileSync(file, text.replaceAll("{{dun}}", INDEX));
 	}
 	return dir;
@@ -58,11 +59,7 @@ export function copyFixture(fixtureName: string): string {
 		// State from in-place fixture runs (cache, completion) must not leak into copies.
 		filter: (src) => !/[\\/]\.dun([\\/]|$)/.test(src),
 	});
-	for (const rel of [
-		...new Glob("**/do.ts").scanSync({
-			cwd: dir,
-		}),
-	]) {
+	for (const rel of [...new Glob("**/do.ts").scanSync({ cwd: dir })]) {
 		const file = join(dir, rel);
 		writeFileSync(file, rewriteImports(readFileSync(file, "utf8")));
 	}
@@ -76,17 +73,7 @@ export function copyFixture(fixtureName: string): string {
 export async function initGit(dir: string): Promise<boolean> {
 	const git = async (...args: string[]): Promise<boolean> => {
 		try {
-			const proc = Bun.spawn(
-				[
-					"git",
-					...args,
-				],
-				{
-					cwd: dir,
-					stdout: "ignore",
-					stderr: "ignore",
-				},
-			);
+			const proc = Bun.spawn(["git", ...args], { cwd: dir, stdout: "ignore", stderr: "ignore" });
 			return (await proc.exited) === 0;
 		} catch {
 			return false;
@@ -108,16 +95,7 @@ export async function initGit(dir: string): Promise<boolean> {
 /** Whether the git CLI is available at all (for describe.skipIf). */
 export async function gitAvailable(): Promise<boolean> {
 	try {
-		const proc = Bun.spawn(
-			[
-				"git",
-				"--version",
-			],
-			{
-				stdout: "ignore",
-				stderr: "ignore",
-			},
-		);
+		const proc = Bun.spawn(["git", "--version"], { stdout: "ignore", stderr: "ignore" });
 		return (await proc.exited) === 0;
 	} catch {
 		return false;
@@ -149,35 +127,23 @@ export function cliEnv(): Record<string, string | undefined> {
 	return Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith("DUN_")));
 }
 
-export async function runCli(cwd: string, args: string[], env?: Record<string, string>): Promise<CliResult> {
-	const proc = Bun.spawn(
-		[
-			process.execPath,
-			CLI,
-			"--color=never",
-			...args,
-		],
-		{
-			cwd,
-			stdout: "pipe",
-			stderr: "pipe",
-			env: {
-				...cliEnv(),
-				NO_COLOR: "1",
-				...env,
-			},
-		},
-	);
+export async function runCli(
+	cwd: string,
+	args: string[],
+	env?: Record<string, string>,
+): Promise<CliResult> {
+	const proc = Bun.spawn([process.execPath, CLI, "--color=never", ...args], {
+		cwd,
+		stdout: "pipe",
+		stderr: "pipe",
+		env: { ...cliEnv(), NO_COLOR: "1", ...env },
+	});
 	const [stdout, stderr, exitCode] = await Promise.all([
 		new Response(proc.stdout).text(),
 		new Response(proc.stderr).text(),
 		proc.exited,
 	]);
-	return {
-		exitCode,
-		stdout,
-		stderr,
-	};
+	return { exitCode, stdout, stderr };
 }
 
 /** Run the CLI with text on stdin (for confirmation prompts). */
@@ -186,30 +152,14 @@ export async function runWithInput(
 	args: string[],
 	input: string,
 	env: Record<string, string> = {},
-): Promise<{
-	exitCode: number;
-	stdout: string;
-	stderr: string;
-}> {
-	const proc = Bun.spawn(
-		[
-			process.execPath,
-			CLI,
-			"--color=never",
-			...args,
-		],
-		{
-			cwd,
-			stdin: "pipe",
-			stdout: "pipe",
-			stderr: "pipe",
-			env: {
-				...cliEnv(),
-				NO_COLOR: "1",
-				...env,
-			},
-		},
-	);
+): Promise<{ exitCode: number; stdout: string; stderr: string }> {
+	const proc = Bun.spawn([process.execPath, CLI, "--color=never", ...args], {
+		cwd,
+		stdin: "pipe",
+		stdout: "pipe",
+		stderr: "pipe",
+		env: { ...cliEnv(), NO_COLOR: "1", ...env },
+	});
 	await proc.stdin.write(input);
 	await proc.stdin.end();
 	const [stdout, stderr, exitCode] = await Promise.all([
@@ -217,9 +167,5 @@ export async function runWithInput(
 		new Response(proc.stderr).text(),
 		proc.exited,
 	]);
-	return {
-		exitCode,
-		stdout,
-		stderr,
-	};
+	return { exitCode, stdout, stderr };
 }

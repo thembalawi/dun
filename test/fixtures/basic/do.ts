@@ -11,9 +11,7 @@ export default defineTasks({
 	"db:reset": {
 		group: "Infra",
 		desc: "Reset the local database",
-		deps: [
-			"docker:up",
-		],
+		deps: ["docker:up"],
 		run: async ({ log }) => {
 			log.info("db reset");
 		},
@@ -32,22 +30,14 @@ export default defineTasks({
 	},
 	"rest:echo": {
 		desc: "Echo passthrough args",
-		deps: [
-			"rest:dep",
-		],
+		deps: ["rest:dep"],
 		run: ({ rest }) => {
 			console.log(`echo-rest:${JSON.stringify(rest)}`);
 		},
 	},
 	greet: task({
 		desc: "Print a greeting",
-		args: {
-			name: {
-				type: "string",
-				default: "world",
-				description: "Who to greet",
-			},
-		},
+		args: { name: { type: "string", default: "world", description: "Who to greet" } },
 		run: ({ args }) => {
 			console.log(`hello ${args.name}`);
 		},

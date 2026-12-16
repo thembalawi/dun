@@ -4,81 +4,40 @@ import { afterAll, describe, expect, test } from "bun:test";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+
 import { z } from "zod";
+
 import { jsonSchemaOf, normalizeArgs, renderTaskHelp, wantsTaskHelp } from "~/core/argspec";
 import { normalizeEntry } from "~/core/config";
 import { DunError } from "~/core/errors";
 
 const scratch = mkdtempSync(join(tmpdir(), "dun-core-"));
 afterAll(() => {
-	rmSync(scratch, {
-		recursive: true,
-		force: true,
-	});
+	rmSync(scratch, { recursive: true, force: true });
 });
 
 describe("flag normalization edge cases", () => {
 	test("schemas without JSON Schema fall back to string flags", () => {
 		const transformed = z.string().transform((s) => s.length);
-		expect(jsonSchemaOf(transformed)).toMatchObject({
-			type: "string",
-		});
+		expect(jsonSchemaOf(transformed)).toMatchObject({ type: "string" });
 		const args = normalizeArgs(
 			{
 				len: transformed,
-				pick: z.union([
-					z.literal("a"),
-					z.literal("b"),
-				]),
+				pick: z.union([z.literal("a"), z.literal("b")]),
 				nums: z.array(z.number()),
 			},
 			"t",
 		);
-		expect(args.pick?.choices).toEqual([
-			"a",
-			"b",
-		]);
+		expect(args.pick?.choices).toEqual(["a", "b"]);
 		expect(args.nums?.type).toBe("array");
 		expect(() => normalizeArgs("x", "t")).toThrow(DunError);
-		expect(() =>
-			normalizeArgs(
-				{
-					a: {
-						type: "number",
-					},
-				},
-				"t",
-			),
-		).toThrow(DunError);
-		expect(() =>
-			normalizeArgs(
-				{
-					a: {
-						type: "string",
-						choices: [
-							1,
-						],
-					},
-				},
-				"t",
-			),
-		).toThrow(DunError);
-		expect(() =>
-			normalizeArgs(
-				{
-					a: {},
-				},
-				"t",
-			),
-		).toThrow(DunError);
+		expect(() => normalizeArgs({ a: { type: "number" } }, "t")).toThrow(DunError);
+		expect(() => normalizeArgs({ a: { type: "string", choices: [1] } }, "t")).toThrow(DunError);
+		expect(() => normalizeArgs({ a: {} }, "t")).toThrow(DunError);
 	});
 
 	test("help notes and --help detection", () => {
-		const ctx = {
-			configPath: "do.ts",
-			baseDir: scratch,
-			kind: "task" as const,
-		};
+		const ctx = { configPath: "do.ts", baseDir: scratch, kind: "task" as const };
 		const t = normalizeEntry(
 			"deploy",
 			{
@@ -86,16 +45,10 @@ describe("flag normalization edge cases", () => {
 				protect: "prod",
 				readonly: true,
 				destructive: true,
-				finally: [
-					"cleanup",
-				],
+				finally: ["cleanup"],
 				env: z.object({}),
 				run: "bun deploy.ts",
-				args: {
-					help: {
-						type: "boolean",
-					},
-				},
+				args: { help: { type: "boolean" } },
 			},
 			ctx,
 		);
@@ -105,15 +58,7 @@ describe("flag normalization edge cases", () => {
 		expect(help).toContain("read-only");
 		expect(help).toContain("always runs afterwards: cleanup");
 		expect(help).toContain("--print-env deploy");
-		expect(
-			wantsTaskHelp(t, [
-				"--help",
-			]),
-		).toBe(false);
-		expect(
-			wantsTaskHelp(t, [
-				"-h",
-			]),
-		).toBe(true);
+		expect(wantsTaskHelp(t, ["--help"])).toBe(false);
+		expect(wantsTaskHelp(t, ["-h"])).toBe(true);
 	});
 });

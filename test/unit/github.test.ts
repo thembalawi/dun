@@ -4,6 +4,7 @@ import { afterAll, describe, expect, test } from "bun:test";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+
 import {
 	annotationsFromOutput,
 	appendStepSummary,
@@ -18,10 +19,7 @@ import type { RunReport } from "~/core/report";
 
 const scratch = mkdtempSync(join(tmpdir(), "dun-core-"));
 afterAll(() => {
-	rmSync(scratch, {
-		recursive: true,
-		force: true,
-	});
+	rmSync(scratch, { recursive: true, force: true });
 });
 
 describe("GitHub output helpers", () => {
@@ -29,34 +27,11 @@ describe("GitHub output helpers", () => {
 		ok: false,
 		startedAt: new Date(0).toISOString(),
 		tasks: [
-			{
-				name: "lint",
-				status: "ok",
-				durationMs: 1200,
-				cache: "hit",
-			},
-			{
-				name: "test",
-				status: "failed",
-				durationMs: 30,
-				cache: "miss",
-			},
+			{ name: "lint", status: "ok", durationMs: 1200, cache: "hit" },
+			{ name: "test", status: "failed", durationMs: 30, cache: "miss" },
 		],
-		summary: {
-			ok: 1,
-			failed: 1,
-			skipped: 0,
-			cached: 1,
-			running: 0,
-		},
-		timing: {
-			totalMs: 1300,
-			criticalPathMs: 1200,
-			criticalPath: [
-				"lint",
-			],
-			parallelism: 1,
-		},
+		summary: { ok: 1, failed: 1, skipped: 0, cached: 1, running: 0 },
+		timing: { totalMs: 1300, criticalPathMs: 1200, criticalPath: ["lint"], parallelism: 1 },
 	};
 
 	test("summary table, step summary file, outputs file", () => {
@@ -65,37 +40,15 @@ describe("GitHub output helpers", () => {
 		expect(md).toContain("| ✅ `lint` | ok | cached |");
 		expect(md).toContain("| ❌ `test` | failed | 30ms |");
 		const summary = join(scratch, "summary.md");
-		appendStepSummary(md, {
-			GITHUB_STEP_SUMMARY: summary,
-		});
+		appendStepSummary(md, { GITHUB_STEP_SUMMARY: summary });
 		expect(readFileSync(summary, "utf8")).toContain("dun ci check");
 		appendStepSummary(md, {}); // no-op outside Actions
 		const outputs = join(scratch, "outputs.txt");
 		writeFileSync(outputs, "");
-		expect(
-			writeGithubOutputs(
-				{
-					deploy: "true",
-				},
-				{
-					GITHUB_OUTPUT: outputs,
-				},
-			),
-		).toBe(true);
+		expect(writeGithubOutputs({ deploy: "true" }, { GITHUB_OUTPUT: outputs })).toBe(true);
 		expect(readFileSync(outputs, "utf8")).toBe("deploy=true\n");
-		expect(
-			writeGithubOutputs(
-				{
-					a: "b",
-				},
-				{},
-			),
-		).toBe(false);
-		expect(
-			inGithubActions({
-				GITHUB_ACTIONS: "true",
-			}),
-		).toBe(true);
+		expect(writeGithubOutputs({ a: "b" }, {})).toBe(false);
+		expect(inGithubActions({ GITHUB_ACTIONS: "true" })).toBe(true);
 		expect(inGithubActions({})).toBe(false);
 	});
 });
@@ -103,12 +56,7 @@ describe("GitHub output helpers", () => {
 describe("GitHub helpers", () => {
 	test("annotations escape data and properties", () => {
 		expect(
-			formatAnnotation({
-				file: "src/a,b.ts",
-				line: 3,
-				title: "t: x",
-				message: "50%\nnext",
-			}),
+			formatAnnotation({ file: "src/a,b.ts", line: 3, title: "t: x", message: "50%\nnext" }),
 		).toBe("::error file=src/a%2Cb.ts,line=3,title=t%3A x::50%25%0Anext");
 	});
 
@@ -134,48 +82,19 @@ describe("GitHub helpers", () => {
 				title: "check: lint/style/useConst",
 				message: "lint/style/useConst",
 			},
-			{
-				title: "check: test failed",
-				message: "math > adds",
-			},
+			{ title: "check: test failed", message: "math > adds" },
 		]);
 	});
 
 	test("base: PR base branch, or the previous push", () => {
-		expect(
-			githubBase({
-				GITHUB_BASE_REF: "main",
-			}),
-		).toEqual({
-			branch: "origin/main",
-		});
+		expect(githubBase({ GITHUB_BASE_REF: "main" })).toEqual({ branch: "origin/main" });
 		const event = join(scratch, "event.json");
-		writeFileSync(
-			event,
-			JSON.stringify({
-				before: "0123456789abcdef0123456789abcdef01234567",
-			}),
-		);
-		expect(
-			githubBase({
-				GITHUB_EVENT_NAME: "push",
-				GITHUB_EVENT_PATH: event,
-			}),
-		).toEqual({
+		writeFileSync(event, JSON.stringify({ before: "0123456789abcdef0123456789abcdef01234567" }));
+		expect(githubBase({ GITHUB_EVENT_NAME: "push", GITHUB_EVENT_PATH: event })).toEqual({
 			commit: "0123456789abcdef0123456789abcdef01234567",
 		});
-		writeFileSync(
-			event,
-			JSON.stringify({
-				before: "0000000000000000000000000000000000000000",
-			}),
-		);
-		expect(
-			githubBase({
-				GITHUB_EVENT_NAME: "push",
-				GITHUB_EVENT_PATH: event,
-			}),
-		).toBeUndefined();
+		writeFileSync(event, JSON.stringify({ before: "0000000000000000000000000000000000000000" }));
+		expect(githubBase({ GITHUB_EVENT_NAME: "push", GITHUB_EVENT_PATH: event })).toBeUndefined();
 		expect(githubBase({})).toBeUndefined();
 	});
 

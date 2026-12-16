@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { existsSync, mkdtempSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+
 import type { TaskResult } from "~/core/scheduler";
 import {
 	agentOf,
@@ -13,6 +14,7 @@ import {
 	seenKeys,
 	usageLogPath,
 } from "~/core/usage";
+
 import { doTask, project } from "./usage-helpers";
 
 function tempProject() {
@@ -22,24 +24,11 @@ function tempProject() {
 			[
 				doTask("build", "echo build"),
 				doTask("feed", {
-					args: {
-						source: {
-							type: "string",
-							choices: [
-								"eco",
-								"all",
-							],
-						},
-					},
+					args: { source: { type: "string", choices: ["eco", "all"] } },
 					run: "echo feed",
 				}),
 			],
-			{
-				modes: [
-					"dev",
-					"prod",
-				],
-			},
+			{ modes: ["dev", "prod"] },
 		),
 		rootDir: dir,
 	};
@@ -55,70 +44,22 @@ const result = (name: string, extra: Partial<TaskResult>): TaskResult => ({
 describe("recording switches", () => {
 	test("off in CI and under DUN_NO_USAGE", () => {
 		expect(recordingEnabled({})).toBe(true);
-		expect(
-			recordingEnabled({
-				CI: "true",
-			}),
-		).toBe(false);
-		expect(
-			recordingEnabled({
-				CI: "false",
-			}),
-		).toBe(true);
-		expect(
-			recordingEnabled({
-				CI: "",
-			}),
-		).toBe(true);
-		expect(
-			recordingEnabled({
-				DUN_NO_USAGE: "1",
-			}),
-		).toBe(false);
-		expect(
-			recordingEnabled({
-				DUN_NO_USAGE: "0",
-			}),
-		).toBe(true);
+		expect(recordingEnabled({ CI: "true" })).toBe(false);
+		expect(recordingEnabled({ CI: "false" })).toBe(true);
+		expect(recordingEnabled({ CI: "" })).toBe(true);
+		expect(recordingEnabled({ DUN_NO_USAGE: "1" })).toBe(false);
+		expect(recordingEnabled({ DUN_NO_USAGE: "0" })).toBe(true);
 	});
 
 	test("agents are told apart from people", () => {
 		expect(agentOf({})).toBeUndefined();
-		expect(
-			agentOf({
-				AI_AGENT: "claude-code_2-1-312_cli",
-			}),
-		).toBe("claude-code");
-		expect(
-			agentOf({
-				AI_AGENT: "cursor",
-			}),
-		).toBe("cursor");
-		expect(
-			agentOf({
-				CLAUDECODE: "1",
-			}),
-		).toBe("claude-code");
-		expect(
-			agentOf({
-				CODEX_SANDBOX: "seatbelt",
-			}),
-		).toBe("codex");
-		expect(
-			agentOf({
-				CURSOR_AGENT: "1",
-			}),
-		).toBe("cursor");
-		expect(
-			agentOf({
-				GEMINI_CLI: "1",
-			}),
-		).toBe("gemini");
-		expect(
-			agentOf({
-				CLAUDECODE: "",
-			}),
-		).toBeUndefined();
+		expect(agentOf({ AI_AGENT: "claude-code_2-1-312_cli" })).toBe("claude-code");
+		expect(agentOf({ AI_AGENT: "cursor" })).toBe("cursor");
+		expect(agentOf({ CLAUDECODE: "1" })).toBe("claude-code");
+		expect(agentOf({ CODEX_SANDBOX: "seatbelt" })).toBe("codex");
+		expect(agentOf({ CURSOR_AGENT: "1" })).toBe("cursor");
+		expect(agentOf({ GEMINI_CLI: "1" })).toBe("gemini");
+		expect(agentOf({ CLAUDECODE: "" })).toBeUndefined();
 	});
 });
 
@@ -127,34 +68,13 @@ describe("recordRun", () => {
 		const p = tempProject();
 		const recorder = recordRun(
 			p,
-			{
-				via: "cli",
-				tasks: [
-					"feed",
-				],
-				ran: [
-					"build",
-					"feed",
-				],
-				flags: [
-					"source=eco",
-				],
-				mode: "prod",
-			},
+			{ via: "cli", tasks: ["feed"], ran: ["build", "feed"], flags: ["source=eco"], mode: "prod" },
 			{},
 			1000,
 		);
 		expect(recorder).toBeDefined();
 		recorder?.end(
-			[
-				result("build", {
-					cached: true,
-				}),
-				result("feed", {
-					status: "failed",
-					durationMs: 12.6,
-				}),
-			],
+			[result("build", { cached: true }), result("feed", { status: "failed", durationMs: 12.6 })],
 			false,
 		);
 		const log = readUsageLog(p.rootDir);
@@ -162,32 +82,14 @@ describe("recordRun", () => {
 		expect(log.starts[0]).toMatchObject({
 			t: 1000,
 			via: "cli",
-			tasks: [
-				"feed",
-			],
-			ran: [
-				"build",
-				"feed",
-			],
-			flags: [
-				"source=eco",
-			],
+			tasks: ["feed"],
+			ran: ["build", "feed"],
+			flags: ["source=eco"],
 			mode: "prod",
 		});
 		expect(log.starts[0]?.agent).toBeUndefined();
 		const end = log.ends.get(log.starts[0]?.id as string);
-		expect(end).toMatchObject({
-			ok: false,
-			ms: {
-				feed: 13,
-			},
-			failed: [
-				"feed",
-			],
-			cached: [
-				"build",
-			],
-		});
+		expect(end).toMatchObject({ ok: false, ms: { feed: 13 }, failed: ["feed"], cached: ["build"] });
 		expect(log.seen.feed).toBe(1000);
 		expect(log.seen["feed --source"]).toBe(1000);
 		expect(log.seen["mode:prod"]).toBe(1000);
@@ -197,28 +99,11 @@ describe("recordRun", () => {
 		const p = tempProject();
 		recordRun(
 			p,
-			{
-				via: "hook",
-				hook: "pre-commit",
-				tasks: [
-					"build",
-				],
-				ran: [
-					"build",
-				],
-				flags: [],
-				mode: "",
-			},
-			{
-				AI_AGENT: "claude-code",
-			},
+			{ via: "hook", hook: "pre-commit", tasks: ["build"], ran: ["build"], flags: [], mode: "" },
+			{ AI_AGENT: "claude-code" },
 		);
 		const [hook] = readUsageLog(p.rootDir).starts;
-		expect(hook).toMatchObject({
-			via: "hook",
-			hook: "pre-commit",
-			agent: "claude-code",
-		});
+		expect(hook).toMatchObject({ via: "hook", hook: "pre-commit", agent: "claude-code" });
 		expect(hook?.flags).toBeUndefined();
 		expect(hook?.mode).toBeUndefined();
 	});
@@ -228,20 +113,8 @@ describe("recordRun", () => {
 		expect(
 			recordRun(
 				p,
-				{
-					via: "cli",
-					tasks: [
-						"build",
-					],
-					ran: [
-						"build",
-					],
-					flags: [],
-					mode: "",
-				},
-				{
-					DUN_NO_USAGE: "1",
-				},
+				{ via: "cli", tasks: ["build"], ran: ["build"], flags: [], mode: "" },
+				{ DUN_NO_USAGE: "1" },
 			),
 		).toBeUndefined();
 		expect(existsSync(usageLogPath(p.rootDir))).toBe(false);
@@ -253,36 +126,16 @@ describe("recordRun", () => {
 			id: "old",
 			t: 1,
 			via: "cli",
-			tasks: [
-				"build",
-			],
-			ran: [
-				"build",
-			],
+			tasks: ["build"],
+			ran: ["build"],
 			pad: "x".repeat(1000),
 		})}\n`;
 		markSeen(p);
 		writeFileSync(usageLogPath(p.rootDir), line.repeat(4200));
-		recordRun(
-			p,
-			{
-				via: "cli",
-				tasks: [
-					"feed",
-				],
-				ran: [
-					"feed",
-				],
-				flags: [],
-				mode: "",
-			},
-			{},
-		);
+		recordRun(p, { via: "cli", tasks: ["feed"], ran: ["feed"], flags: [], mode: "" }, {});
 		expect(statSync(usageLogPath(p.rootDir)).size).toBeLessThan(3 * 1024 * 1024);
 		const starts = readUsageLog(p.rootDir).starts;
-		expect(starts.at(-1)?.tasks).toEqual([
-			"feed",
-		]);
+		expect(starts.at(-1)?.tasks).toEqual(["feed"]);
 		expect(starts.length).toBeGreaterThan(2000);
 	});
 });
@@ -296,13 +149,7 @@ describe("seen marks", () => {
 		markSeen(p, 99);
 		expect(readFileSync(path, "utf8")).toBe(before);
 		expect(readUsageLog(p.rootDir).seen.build).toBe(5);
-		expect(seenKeys(p)).toEqual([
-			"build",
-			"feed",
-			"feed --source",
-			"mode:dev",
-			"mode:prod",
-		]);
+		expect(seenKeys(p)).toEqual(["build", "feed", "feed --source", "mode:dev", "mode:prod"]);
 	});
 
 	test("a corrupt seen file starts over", () => {
@@ -328,9 +175,7 @@ describe("parseUsageLog", () => {
 			].join("\n"),
 		);
 		expect(parsed.starts).toHaveLength(1);
-		expect(parsed.starts[0]?.ran).toEqual([
-			"x",
-		]);
+		expect(parsed.starts[0]?.ran).toEqual(["x"]);
 		expect(parsed.ends.get("a")?.ok).toBe(true);
 	});
 

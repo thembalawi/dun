@@ -15,15 +15,27 @@
 
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
+
 import { ensureStateDir } from "~/core/cache";
-import { CONFIG_FILENAME, findConfig, type LoadedFile, loadConfigFile, withStepEdges } from "~/core/config";
+import {
+	CONFIG_FILENAME,
+	findConfig,
+	type LoadedFile,
+	loadConfigFile,
+	withStepEdges,
+} from "~/core/config";
 import { dropBunPreload } from "~/core/envresolve";
 import { DunError } from "~/core/errors";
 import { assertAcyclic } from "~/core/graph";
 import { STATE_DIR } from "~/core/identity";
 import type { DepEdge, HookSpec, Project, Task } from "~/core/model";
 import { didYouMean } from "~/core/util";
-import { applyFilters, enumerateMembers, findWorkspaceRoot, type WorkspaceMember } from "~/core/workspaces";
+import {
+	applyFilters,
+	enumerateMembers,
+	findWorkspaceRoot,
+	type WorkspaceMember,
+} from "~/core/workspaces";
 import type { DefineOptions, MemberDefaults } from "~/types";
 
 /** npm lifecycle scripts: run by the package manager, never tasks of their own. */
@@ -54,13 +66,16 @@ const CALLS_DUN = /^\s*(?:bunx\s+|bun\s+x\s+|npx\s+)?dun(?:\s|$)/;
 
 export function readScripts(pkgPath: string): Record<string, string> {
 	try {
-		const pkg = JSON.parse(readFileSync(pkgPath, "utf8")) as {
-			scripts?: Record<string, unknown>;
-		};
+		const pkg = JSON.parse(readFileSync(pkgPath, "utf8")) as { scripts?: Record<string, unknown> };
 		const scripts: Record<string, string> = {};
 		const all = pkg.scripts ?? {};
 		for (const [name, command] of Object.entries(all)) {
-			if (typeof command !== "string" || LIFECYCLE.has(name) || name === "dun" || CALLS_DUN.test(command)) {
+			if (
+				typeof command !== "string" ||
+				LIFECYCLE.has(name) ||
+				name === "dun" ||
+				CALLS_DUN.test(command)
+			) {
 				continue;
 			}
 			// pre<x>/post<x> hooks run with <x> under `bun run`.
@@ -123,7 +138,11 @@ function packageTasks(file: LoadedFile | undefined, pkgPath: string): Map<string
 		const existing = tasks.get(name);
 		if (existing === undefined) {
 			tasks.set(name, scriptTask(name, name, command, pkgPath));
-		} else if (existing.run === undefined && existing.command === undefined && existing.steps.length === 0) {
+		} else if (
+			existing.run === undefined &&
+			existing.command === undefined &&
+			existing.steps.length === 0
+		) {
 			existing.script = name;
 			existing.desc ??= command;
 		}
@@ -136,25 +155,22 @@ function applyMemberDefaults(task: Task, defaults: MemberDefaults | undefined): 
 	if (defaults === undefined) {
 		return;
 	}
-	const extra = (defaults.deps ?? []).map(
-		(entry): DepEdge =>
-			typeof entry === "string"
-				? {
-						task: entry,
-						// A default's plain dep may not exist in every package.
-						optional: !entry.startsWith("^") && !entry.includes("#"),
-						condition: undefined,
-					}
-				: {
-						task: entry.task,
-						optional: entry.optional === true || (!entry.task.startsWith("^") && !entry.task.includes("#")),
-						condition: entry.if,
-					},
+	const extra = (defaults.deps ?? []).map((entry): DepEdge =>
+		typeof entry === "string"
+			? {
+					task: entry,
+					// A default's plain dep may not exist in every package.
+					optional: !entry.startsWith("^") && !entry.includes("#"),
+					condition: undefined,
+				}
+			: {
+					task: entry.task,
+					optional:
+						entry.optional === true || (!entry.task.startsWith("^") && !entry.task.includes("#")),
+					condition: entry.if,
+				},
 	);
-	task.depEdges = [
-		...task.depEdges,
-		...extra,
-	];
+	task.depEdges = [...task.depEdges, ...extra];
 	task.desc ??= defaults.desc;
 	task.group ??= defaults.group;
 	if (task.inputs.length === 0 && defaults.inputs !== undefined) {
@@ -172,13 +188,9 @@ function applyMemberDefaults(task: Task, defaults: MemberDefaults | undefined): 
 	if (task.protect.length === 0 && defaults.protect !== undefined) {
 		task.protect =
 			defaults.protect === true
-				? [
-						"*",
-					]
+				? ["*"]
 				: typeof defaults.protect === "string"
-					? [
-							defaults.protect,
-						]
+					? [defaults.protect]
 					: defaults.protect;
 	}
 	task.confirm ??= defaults.confirm;
@@ -206,13 +218,9 @@ function expandRef(
 		return pkgs.map((pkg) => `${pkg}#${name}`).filter((full) => tasks.has(full));
 	}
 	if (ref.includes("#") || owner.member === undefined) {
-		return [
-			ref,
-		];
+		return [ref];
 	}
-	return [
-		`${owner.member.name}#${ref}`,
-	];
+	return [`${owner.member.name}#${ref}`];
 }
 
 function unknownRef(
@@ -222,17 +230,11 @@ function unknownRef(
 	tasks: ReadonlyMap<string, Task>,
 	configPath: string,
 ): never {
-	const hint = didYouMean(ref, [
-		...tasks.keys(),
-	]);
+	const hint = didYouMean(ref, [...tasks.keys()]);
 	throw new DunError(
 		"config-invalid",
 		`Task "${task.name}" ${what} unknown task "${ref}".${hint ? ` Did you mean "${hint}"?` : ""}`,
-		{
-			task: task.name,
-			dep: ref,
-			configPath,
-		},
+		{ task: task.name, dep: ref, configPath },
 	);
 }
 
@@ -243,9 +245,7 @@ function resolveRefs(
 	members: readonly WorkspaceMember[],
 ): void {
 	for (const task of tasks.values()) {
-		const owner = owners.get(task.name) ?? {
-			member: undefined,
-		};
+		const owner = owners.get(task.name) ?? { member: undefined };
 		const edges: DepEdge[] = [];
 		for (const edge of task.depEdges) {
 			if (edge.step === true) {
@@ -254,10 +254,7 @@ function resolveRefs(
 			const targets = expandRef(edge.task, owner, tasks, members);
 			for (const target of targets) {
 				if (tasks.has(target)) {
-					edges.push({
-						...edge,
-						task: target,
-					});
+					edges.push({ ...edge, task: target });
 				} else if (!edge.optional) {
 					unknownRef(task, edge.task, "depends on", tasks, task.sourceConfig);
 				}
@@ -296,10 +293,7 @@ function nearestPackageJson(startDir: string): string | undefined {
 }
 
 function lockfiles(dir: string): string[] {
-	return [
-		"bun.lock",
-		"bun.lockb",
-	]
+	return ["bun.lock", "bun.lockb"]
 		.map((name) => join(dir, name))
 		.filter((path) => existsSync(path));
 }
@@ -307,7 +301,10 @@ function lockfiles(dir: string): string[] {
 function modesOf(options: DefineOptions | undefined): readonly string[] {
 	const modes = options?.modes ?? [];
 	if (!Array.isArray(modes) || !modes.every((m) => typeof m === "string" && m !== "")) {
-		throw new DunError("config-invalid", `defineTasks option "modes" must be a list of non-empty names.`);
+		throw new DunError(
+			"config-invalid",
+			`defineTasks option "modes" must be a list of non-empty names.`,
+		);
 	}
 	return modes;
 }
@@ -334,10 +331,14 @@ export async function loadProjectFromCwd(filters: readonly string[] = []): Promi
 	dropBunPreload(cwd);
 	const configPath = findConfig(cwd);
 	const wsRoot = findWorkspaceRoot(cwd);
-	const atWorkspaceRoot = wsRoot !== undefined && (configPath === undefined || dirname(configPath) === wsRoot.rootDir);
+	const atWorkspaceRoot =
+		wsRoot !== undefined && (configPath === undefined || dirname(configPath) === wsRoot.rootDir);
 
 	if (!atWorkspaceRoot) {
-		const pkgPath = configPath !== undefined ? join(dirname(configPath), "package.json") : nearestPackageJson(cwd);
+		const pkgPath =
+			configPath !== undefined
+				? join(dirname(configPath), "package.json")
+				: nearestPackageJson(cwd);
 		if (configPath === undefined && pkgPath === undefined) {
 			throw new DunError(
 				"config-not-found",
@@ -363,16 +364,8 @@ export async function loadProjectFromCwd(filters: readonly string[] = []): Promi
 			modes: modesOf(file?.options),
 			hooks: file?.hooks ?? new Map<string, HookSpec>(),
 			sources: [
-				...(configPath !== undefined
-					? [
-							configPath,
-						]
-					: []),
-				...(pkgPath !== undefined && existsSync(pkgPath)
-					? [
-							pkgPath,
-						]
-					: []),
+				...(configPath !== undefined ? [configPath] : []),
+				...(pkgPath !== undefined && existsSync(pkgPath) ? [pkgPath] : []),
 				...lockfiles(rootDir),
 			],
 		};
@@ -411,15 +404,10 @@ export async function loadProjectFromCwd(filters: readonly string[] = []): Promi
 				continue; // hooks belong to the repo root
 			}
 			const qualified = `${member.name}#${task.name}`;
-			const copy: Task = {
-				...task,
-				name: qualified,
-			};
+			const copy: Task = { ...task, name: qualified };
 			applyMemberDefaults(copy, defaults[task.localName]);
 			tasks.set(qualified, copy);
-			owners.set(qualified, {
-				member,
-			});
+			owners.set(qualified, { member });
 		}
 	}
 
@@ -437,7 +425,8 @@ export async function loadProjectFromCwd(filters: readonly string[] = []): Promi
 		tasks,
 		members,
 		modes: modesOf(rootFile?.options),
-		hooks: filters.length === 0 && rootFile !== undefined ? rootFile.hooks : new Map<string, HookSpec>(),
+		hooks:
+			filters.length === 0 && rootFile !== undefined ? rootFile.hooks : new Map<string, HookSpec>(),
 		sources,
 	};
 	assertAcyclic(project.tasks);

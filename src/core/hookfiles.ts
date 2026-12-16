@@ -21,57 +21,29 @@ import {
 	writeFileSync,
 } from "node:fs";
 import { isAbsolute, join } from "node:path";
+
 import { isGitHook } from "~/core/config";
 import { DunError } from "~/core/errors";
 
 export const HOOK_MARKER = "# installed by dun";
 
-async function git(
-	args: string[],
-	cwd: string,
-): Promise<{
-	ok: boolean;
-	out: string;
-}> {
+async function git(args: string[], cwd: string): Promise<{ ok: boolean; out: string }> {
 	try {
-		const proc = Bun.spawn(
-			[
-				"git",
-				...args,
-			],
-			{
-				cwd,
-				stdout: "pipe",
-				stderr: "pipe",
-			},
-		);
+		const proc = Bun.spawn(["git", ...args], { cwd, stdout: "pipe", stderr: "pipe" });
 		const [out, , code] = await Promise.all([
 			new Response(proc.stdout).text(),
 			new Response(proc.stderr).text(),
 			proc.exited,
 		]);
-		return {
-			ok: code === 0,
-			out: out.trim(),
-		};
+		return { ok: code === 0, out: out.trim() };
 	} catch {
-		return {
-			ok: false,
-			out: "",
-		};
+		return { ok: false, out: "" };
 	}
 }
 
 /** Absolute hooks directory git uses for this repo (honours core.hooksPath). */
 export async function hooksDir(cwd: string): Promise<string> {
-	const result = await git(
-		[
-			"rev-parse",
-			"--git-path",
-			"hooks",
-		],
-		cwd,
-	);
+	const result = await git(["rev-parse", "--git-path", "hooks"], cwd);
 	if (!result.ok) {
 		throw new DunError("git", "git hooks need a git repository (git rev-parse failed).");
 	}
@@ -80,14 +52,7 @@ export async function hooksDir(cwd: string): Promise<string> {
 
 /** `core.hooksPath` as configured, or undefined when git uses `.git/hooks`. Read only. */
 export async function customHooksPath(cwd: string): Promise<string | undefined> {
-	const result = await git(
-		[
-			"config",
-			"--get",
-			"core.hooksPath",
-		],
-		cwd,
-	);
+	const result = await git(["config", "--get", "core.hooksPath"], cwd);
 	return result.ok && result.out !== "" ? result.out : undefined;
 }
 
@@ -139,13 +104,7 @@ export interface InstallResult {
  * drive-letter case, symlinked temp dirs).
  */
 async function projectPrefix(cwd: string): Promise<string> {
-	const result = await git(
-		[
-			"rev-parse",
-			"--show-prefix",
-		],
-		cwd,
-	);
+	const result = await git(["rev-parse", "--show-prefix"], cwd);
 	return result.ok ? result.out.replace(/\/$/, "") : "";
 }
 
@@ -154,9 +113,7 @@ export async function installHooks(cwd: string, hooks: readonly string[]): Promi
 	const hooksPath = await customHooksPath(cwd);
 	const dir = await hooksDir(cwd);
 	const projectDir = await projectPrefix(cwd);
-	mkdirSync(dir, {
-		recursive: true,
-	});
+	mkdirSync(dir, { recursive: true });
 	const backedUp: string[] = [];
 	for (const hook of hooks) {
 		// Config loading already refused other names; a hook name becomes a path and a script word.
@@ -175,14 +132,7 @@ export async function installHooks(cwd: string, hooks: readonly string[]): Promi
 			// Windows: git for Windows runs hooks through sh regardless
 		}
 	}
-	return {
-		dir,
-		hooksPath,
-		installed: [
-			...hooks,
-		],
-		backedUp,
-	};
+	return { dir, hooksPath, installed: [...hooks], backedUp };
 }
 
 export interface UninstallResult {
@@ -207,14 +157,14 @@ export async function uninstallHooks(cwd: string): Promise<UninstallResult> {
 			restored.push(name);
 		}
 	}
-	return {
-		removed,
-		restored,
-	};
+	return { removed, restored };
 }
 
 /** Which declared hooks are currently installed (dun-written files). */
-export async function installedHooks(cwd: string, hooks: readonly string[]): Promise<Map<string, boolean>> {
+export async function installedHooks(
+	cwd: string,
+	hooks: readonly string[],
+): Promise<Map<string, boolean>> {
 	const out = new Map<string, boolean>();
 	let dir: string | undefined;
 	try {
@@ -231,25 +181,10 @@ export async function installedHooks(cwd: string, hooks: readonly string[]): Pro
 /** Files staged with no further unstaged edits — safe to re-add after a formatter. */
 export async function fullyStagedFiles(cwd: string): Promise<string[]> {
 	const staged = await git(
-		[
-			"-c",
-			"core.quotepath=false",
-			"diff",
-			"--cached",
-			"--name-only",
-			"--diff-filter=ACMR",
-		],
+		["-c", "core.quotepath=false", "diff", "--cached", "--name-only", "--diff-filter=ACMR"],
 		cwd,
 	);
-	const unstaged = await git(
-		[
-			"-c",
-			"core.quotepath=false",
-			"diff",
-			"--name-only",
-		],
-		cwd,
-	);
+	const unstaged = await git(["-c", "core.quotepath=false", "diff", "--name-only"], cwd);
 	const dirty = new Set(unstaged.out.split("\n").filter((l) => l !== ""));
 	return staged.out.split("\n").filter((l) => l !== "" && !dirty.has(l));
 }
@@ -259,33 +194,12 @@ export async function restage(cwd: string, fullyStaged: readonly string[]): Prom
 	if (fullyStaged.length === 0) {
 		return [];
 	}
-	const unstaged = await git(
-		[
-			"-c",
-			"core.quotepath=false",
-			"diff",
-			"--name-only",
-		],
-		cwd,
-	);
+	const unstaged = await git(["-c", "core.quotepath=false", "diff", "--name-only"], cwd);
 	const changed = new Set(unstaged.out.split("\n").filter((l) => l !== ""));
 	const files = fullyStaged.filter((file) => changed.has(file));
 	if (files.length > 0) {
-		const top = await git(
-			[
-				"rev-parse",
-				"--show-toplevel",
-			],
-			cwd,
-		);
-		await git(
-			[
-				"add",
-				"--",
-				...files,
-			],
-			top.ok ? top.out : cwd,
-		);
+		const top = await git(["rev-parse", "--show-toplevel"], cwd);
+		await git(["add", "--", ...files], top.ok ? top.out : cwd);
 	}
 	return files;
 }

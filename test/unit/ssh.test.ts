@@ -4,7 +4,9 @@ import { afterAll, afterEach, beforeAll, describe, expect, test } from "bun:test
 import { existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
+
 import { $ } from "bun";
+
 import { shellQuote, ssh } from "~/ssh";
 import type { TaskCtx } from "~/types";
 
@@ -47,12 +49,8 @@ function lastCall(): Call {
 	return call;
 }
 
-function ctx(signal: AbortSignal = new AbortController().signal): {
-	signal: AbortSignal;
-} {
-	return {
-		signal,
-	};
+function ctx(signal: AbortSignal = new AbortController().signal): { signal: AbortSignal } {
+	return { signal };
 }
 
 /**
@@ -75,10 +73,7 @@ function controlPathOf(args: readonly string[]): string {
 
 function setPlatform(platform: NodeJS.Platform): () => void {
 	const original = Object.getOwnPropertyDescriptor(process, "platform");
-	Object.defineProperty(process, "platform", {
-		value: platform,
-		configurable: true,
-	});
+	Object.defineProperty(process, "platform", { value: platform, configurable: true });
 	return () => {
 		if (original !== undefined) {
 			Object.defineProperty(process, "platform", original);
@@ -87,10 +82,7 @@ function setPlatform(platform: NodeJS.Platform): () => void {
 }
 
 beforeAll(() => {
-	process.env.DUN_SSH = JSON.stringify([
-		process.execPath,
-		FAKE,
-	]);
+	process.env.DUN_SSH = JSON.stringify([process.execPath, FAKE]);
 });
 
 afterEach(() => {
@@ -110,10 +102,7 @@ afterAll(() => {
 			process.env[key] = value;
 		}
 	}
-	rmSync(scratch, {
-		recursive: true,
-		force: true,
-	});
+	rmSync(scratch, { recursive: true, force: true });
 });
 
 log = join(scratch, "calls-0.jsonl");
@@ -130,19 +119,16 @@ describe("shellQuote", () => {
 
 describe("host.$", () => {
 	test("quotes values, expands arrays, keeps raw, and runs from a cwd", async () => {
-		await using host = await ssh(ctx(), "me@host", {
-			multiplex: false,
-		});
-		const result = await host.$`git checkout ${"feat/x y"} ${[
-			"--",
-			"a b",
-		]} ${{
+		await using host = await ssh(ctx(), "me@host", { multiplex: false });
+		const result = await host.$`git checkout ${"feat/x y"} ${["--", "a b"]} ${{
 			raw: "&& echo ok",
 		}}`
 			.cwd("~/app dir")
 			.quiet();
 		expect(result.exitCode).toBe(0);
-		expect(lastCall().command).toBe(`cd "$HOME"/'app dir' && git checkout 'feat/x y' -- 'a b' && echo ok`);
+		expect(lastCall().command).toBe(
+			`cd "$HOME"/'app dir' && git checkout 'feat/x y' -- 'a b' && echo ok`,
+		);
 		expect(result.stdout).toContain("target=me@host");
 		await host.$`ls`.cwd("/srv/my app").quiet();
 		expect(lastCall().command).toBe(`cd '/srv/my app' && ls`);
@@ -153,35 +139,32 @@ describe("host.$", () => {
 	test("streams output with the host prefix and returns it", async () => {
 		const written: string[] = [];
 		const original = process.stdout.write.bind(process.stdout);
-		process.stdout.write = ((chunk: string | Uint8Array) => {
+		process.stdout.write = (chunk: string | Uint8Array) => {
 			written.push(String(chunk));
 			return true;
-		});
+		};
 		let stdout = "";
 		try {
-			await using host = await ssh(ctx(), "deploy@example.com", {
-				multiplex: false,
-			});
+			await using host = await ssh(ctx(), "deploy@example.com", { multiplex: false });
 			stdout = (await host.$`pwd`).stdout;
 		} finally {
 			process.stdout.write = original;
 		}
 		expect(stdout).toBe("target=deploy@example.com\ncommand=pwd\n");
-		expect(written.join("")).toBe("example.com | target=deploy@example.com\nexample.com | command=pwd\n");
+		expect(written.join("")).toBe(
+			"example.com | target=deploy@example.com\nexample.com | command=pwd\n",
+		);
 	});
 
 	test("a label replaces the prefix", async () => {
 		const written: string[] = [];
 		const out = process.stdout.write.bind(process.stdout);
-		process.stdout.write = ((chunk: string | Uint8Array) => {
+		process.stdout.write = (chunk: string | Uint8Array) => {
 			written.push(String(chunk));
 			return true;
-		});
+		};
 		try {
-			await using host = await ssh(ctx(), "me@host", {
-				label: "box",
-				multiplex: false,
-			});
+			await using host = await ssh(ctx(), "me@host", { label: "box", multiplex: false });
 			await host.$`true`;
 		} finally {
 			process.stdout.write = out;
@@ -190,11 +173,11 @@ describe("host.$", () => {
 	});
 
 	test("a non-zero exit throws unless nothrow; 255 explains itself", async () => {
-		await using host = await ssh(ctx(), "me@host", {
-			multiplex: false,
-		});
+		await using host = await ssh(ctx(), "me@host", { multiplex: false });
 		process.env.FAKE_EXIT = "3";
-		await expect(begun(host.$`false`.quiet())).rejects.toThrow("ssh me@host: `false` exited with code 3");
+		await expect(begun(host.$`false`.quiet())).rejects.toThrow(
+			"ssh me@host: `false` exited with code 3",
+		);
 		const tolerated = await host.$`false`.quiet().nothrow();
 		expect(tolerated.exitCode).toBe(3);
 		process.env.FAKE_EXIT = "255";
@@ -202,9 +185,7 @@ describe("host.$", () => {
 	});
 
 	test("stdin: none by default, then text, bytes or a Blob", async () => {
-		await using host = await ssh(ctx(), "me@host", {
-			multiplex: false,
-		});
+		await using host = await ssh(ctx(), "me@host", { multiplex: false });
 		await host.$`cat`.quiet();
 		expect(lastCall().stdin).toBe("");
 		await host.$`cat`.stdin("hello text").quiet();
@@ -220,9 +201,7 @@ describe("host.$", () => {
 	});
 
 	test("tty asks ssh for a terminal and hands it the task's stdio", async () => {
-		await using host = await ssh(ctx(), "me@host", {
-			multiplex: false,
-		});
+		await using host = await ssh(ctx(), "me@host", { multiplex: false });
 		const result = await host.$`sudo systemctl restart app`.tty();
 		const call = lastCall();
 		expect(call.flags).toContain("-t");
@@ -233,9 +212,7 @@ describe("host.$", () => {
 	});
 
 	test("options are fixed once the command started", async () => {
-		await using host = await ssh(ctx(), "me@host", {
-			multiplex: false,
-		});
+		await using host = await ssh(ctx(), "me@host", { multiplex: false });
 		const command = host.$`ls`.quiet();
 		await command;
 		expect(() => command.nothrow()).toThrow("already started");
@@ -248,12 +225,7 @@ describe("host.$", () => {
 
 describe.skipIf(process.platform === "win32")("connection sharing", () => {
 	test("commands share one ControlMaster socket; close sends -O exit and removes it", async () => {
-		const host = await ssh(ctx(), "deploy@example.com", {
-			args: [
-				"-p",
-				"2222",
-			],
-		});
+		const host = await ssh(ctx(), "deploy@example.com", { args: ["-p", "2222"] });
 		expect(host.multiplexed).toBe(true);
 		const socket = controlPathOf(host.args);
 		expect(host.args).toEqual([
@@ -274,25 +246,12 @@ describe.skipIf(process.platform === "win32")("connection sharing", () => {
 		expect(existsSync(socket)).toBe(true);
 		const run = calls();
 		expect(run.map((call) => call.options)).toEqual([
-			[
-				"ControlMaster=auto",
-				`ControlPath=${socket}`,
-				"ControlPersist=60",
-			],
-			[
-				"ControlMaster=auto",
-				`ControlPath=${socket}`,
-				"ControlPersist=60",
-			],
+			["ControlMaster=auto", `ControlPath=${socket}`, "ControlPersist=60"],
+			["ControlMaster=auto", `ControlPath=${socket}`, "ControlPersist=60"],
 		]);
 		await host.close();
 		const exit = lastCall();
-		expect(exit.flags).toEqual([
-			"-p",
-			"2222",
-			"-O",
-			"exit",
-		]);
+		expect(exit.flags).toEqual(["-p", "2222", "-O", "exit"]);
 		expect(exit.target).toBe("deploy@example.com");
 		expect(existsSync(dirname(socket))).toBe(false);
 		const count = calls().length;
@@ -340,18 +299,9 @@ describe("Windows", () => {
 	test("degrades to one connection per command, with no socket", async () => {
 		const restore = setPlatform("win32");
 		try {
-			await using host = await ssh(ctx(), "me@host", {
-				args: [
-					"-p",
-					"2222",
-				],
-			});
+			await using host = await ssh(ctx(), "me@host", { args: ["-p", "2222"] });
 			expect(host.multiplexed).toBe(false);
-			expect(host.args).toEqual([
-				"-p",
-				"2222",
-				"me@host",
-			]);
+			expect(host.args).toEqual(["-p", "2222", "me@host"]);
 			await host.$`ls`.quiet();
 			expect(lastCall().options).toEqual([]);
 		} finally {
@@ -362,11 +312,9 @@ describe("Windows", () => {
 	test("multiplex: true fails with a clear message", async () => {
 		const restore = setPlatform("win32");
 		try {
-			await expect(
-				ssh(ctx(), "me@host", {
-					multiplex: true,
-				}),
-			).rejects.toThrow("Windows OpenSSH does not have");
+			await expect(ssh(ctx(), "me@host", { multiplex: true })).rejects.toThrow(
+				"Windows OpenSSH does not have",
+			);
 		} finally {
 			restore();
 		}
@@ -374,38 +322,39 @@ describe("Windows", () => {
 });
 
 describe("abort", () => {
-	test.skipIf(process.platform === "win32")("stops a running command and closes the session", async () => {
-		const aborter = new AbortController();
-		const host = await ssh(ctx(aborter.signal), "me@host");
-		const socket = controlPathOf(host.args);
-		process.env.FAKE_SSH_SLEEP = "20000";
-		const running = host.$`sleep 20`.quiet();
-		const settled = running.then(
-			() => "resolved",
-			(error: Error) => error.message,
-		);
-		const deadline = Date.now() + 10_000;
-		while (!existsSync(socket) && Date.now() < deadline) {
-			await Bun.sleep(20);
-		}
-		const started = Date.now();
-		aborter.abort();
-		expect(await settled).toContain("was stopped: the task was aborted");
-		expect(Date.now() - started).toBeLessThan(5000);
-		const closedBy = Date.now() + 10_000;
-		while (existsSync(dirname(socket)) && Date.now() < closedBy) {
-			await Bun.sleep(20);
-		}
-		expect(existsSync(dirname(socket))).toBe(false);
-		await expect(begun(host.$`ls`.quiet())).rejects.toThrow("was not started: the task was aborted");
-	});
+	test.skipIf(process.platform === "win32")(
+		"stops a running command and closes the session",
+		async () => {
+			const aborter = new AbortController();
+			const host = await ssh(ctx(aborter.signal), "me@host");
+			const socket = controlPathOf(host.args);
+			process.env.FAKE_SSH_SLEEP = "20000";
+			const running = host.$`sleep 20`.quiet();
+			const settled = running.then(
+				() => "resolved",
+				(error: Error) => error.message,
+			);
+			const deadline = Date.now() + 10_000;
+			while (!existsSync(socket) && Date.now() < deadline) {
+				await Bun.sleep(20);
+			}
+			const started = Date.now();
+			aborter.abort();
+			expect(await settled).toContain("was stopped: the task was aborted");
+			expect(Date.now() - started).toBeLessThan(5000);
+			const closedBy = Date.now() + 10_000;
+			while (existsSync(dirname(socket)) && Date.now() < closedBy) {
+				await Bun.sleep(20);
+			}
+			expect(existsSync(dirname(socket))).toBe(false);
+			await expect(begun(host.$`ls`.quiet())).rejects.toThrow(
+				"was not started: the task was aborted",
+			);
+		},
+	);
 
 	test("a target that ssh would read as an option is refused before ssh runs", async () => {
-		for (const target of [
-			"-oProxyCommand=touch pwned",
-			"-V",
-			"",
-		]) {
+		for (const target of ["-oProxyCommand=touch pwned", "-V", ""]) {
 			await expect(ssh(ctx(), target)).rejects.toThrow("is not a host");
 		}
 		expect(calls()).toEqual([]);
@@ -420,9 +369,7 @@ describe("abort", () => {
 
 describe("upload", () => {
 	test("sends the content on stdin and renames <path>.next into place", async () => {
-		await using host = await ssh(ctx(), "me@host", {
-			multiplex: false,
-		});
+		await using host = await ssh(ctx(), "me@host", { multiplex: false });
 		await host.upload("/srv/app/.env", "SECRET=1\n");
 		const call = lastCall();
 		expect(call.stdin).toBe("SECRET=1\n");
@@ -430,42 +377,39 @@ describe("upload", () => {
 		expect(call.command).toBe(
 			"mkdir -p /srv/app && (umask 077 && cat > /srv/app/.env.next) && chmod 0600 /srv/app/.env.next && mv -f /srv/app/.env.next /srv/app/.env",
 		);
-		await host.upload("~/my dir/run.sh", new TextEncoder().encode("echo hi\n"), {
-			mode: 0o755,
-		});
+		await host.upload("~/my dir/run.sh", new TextEncoder().encode("echo hi\n"), { mode: 0o755 });
 		expect(lastCall().command).toBe(
 			`mkdir -p "$HOME"/'my dir' && (umask 077 && cat > "$HOME"/'my dir/run.sh.next') && chmod 0755 "$HOME"/'my dir/run.sh.next' && mv -f "$HOME"/'my dir/run.sh.next' "$HOME"/'my dir/run.sh'`,
 		);
 	});
 
 	test("a bad mode or a failed write throws", async () => {
-		await using host = await ssh(ctx(), "me@host", {
-			multiplex: false,
-		});
-		await expect(
-			host.upload("/x", "y", {
-				mode: 0o1_0000,
-			}),
-		).rejects.toThrow("upload mode must be a file mode");
+		await using host = await ssh(ctx(), "me@host", { multiplex: false });
+		await expect(host.upload("/x", "y", { mode: 0o1_0000 })).rejects.toThrow(
+			"upload mode must be a file mode",
+		);
 		process.env.FAKE_EXIT = "1";
-		await expect(host.upload("/x", "y")).rejects.toThrow("ssh me@host: upload to /x failed with code 1");
+		await expect(host.upload("/x", "y")).rejects.toThrow(
+			"ssh me@host: upload to /x failed with code 1",
+		);
 	});
 
-	test.skipIf(process.platform === "win32")("writes the file with its mode and leaves no .next behind", async () => {
-		process.env.FAKE_SSH_RUN = "1";
-		const remote = join(scratch, "remote", "env");
-		const path = join(remote, "compose.env");
-		await using host = await ssh(ctx(), "me@host");
-		await host.upload(path, "A=1\n");
-		expect(readFileSync(path, "utf8")).toBe("A=1\n");
-		expect(statSync(path).mode & 0o777).toBe(0o600);
-		expect(existsSync(`${path}.next`)).toBe(false);
-		await host.upload(path, "A=2\n", {
-			mode: 0o644,
-		});
-		expect(readFileSync(path, "utf8")).toBe("A=2\n");
-		expect(statSync(path).mode & 0o777).toBe(0o644);
-	});
+	test.skipIf(process.platform === "win32")(
+		"writes the file with its mode and leaves no .next behind",
+		async () => {
+			process.env.FAKE_SSH_RUN = "1";
+			const remote = join(scratch, "remote", "env");
+			const path = join(remote, "compose.env");
+			await using host = await ssh(ctx(), "me@host");
+			await host.upload(path, "A=1\n");
+			expect(readFileSync(path, "utf8")).toBe("A=1\n");
+			expect(statSync(path).mode & 0o777).toBe(0o600);
+			expect(existsSync(`${path}.next`)).toBe(false);
+			await host.upload(path, "A=2\n", { mode: 0o644 });
+			expect(readFileSync(path, "utf8")).toBe("A=2\n");
+			expect(statSync(path).mode & 0o777).toBe(0o644);
+		},
+	);
 });
 
 describe("the task context", () => {

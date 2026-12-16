@@ -25,6 +25,7 @@
 
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
+
 import { task } from "./index";
 import type { BuiltEntry, TaskCtx } from "./types";
 
@@ -116,9 +117,7 @@ function discoverServices(options: ComposeOptions, baseDir: string): string[] {
 			}
 		}
 	}
-	return [
-		...found,
-	];
+	return [...found];
 }
 
 /** The part of the task context a compose command needs; any task's `ctx` fits. */
@@ -147,11 +146,12 @@ type Ctx = TaskCtx<Readonly<Record<string, string | undefined>>, Readonly<Record
  * `cwd` are not part of it — `runCompose` applies them locally; on another
  * host, set them in the remote command.
  */
-export function composeArgv(options: ComposeOptions, mode: string, argv: readonly string[]): string[] {
-	const out = [
-		"docker",
-		"compose",
-	];
+export function composeArgv(
+	options: ComposeOptions,
+	mode: string,
+	argv: readonly string[],
+): string[] {
+	const out = ["docker", "compose"];
 	for (const file of filesFor(options, mode)) {
 		out.push("-f", file);
 	}
@@ -170,9 +170,7 @@ function stdinFor(input: RunComposeOptions["stdin"]): "inherit" | "ignore" | Blo
 	if (input === undefined || input === "inherit" || input === "ignore" || input instanceof Blob) {
 		return input ?? "inherit";
 	}
-	return new Blob([
-		input,
-	]);
+	return new Blob([input]);
 }
 
 /**
@@ -190,37 +188,22 @@ export async function runCompose(
 	// DUN_DOCKER: a JSON argv standing in for `docker` (tests use a fake).
 	const docker = process.env.DUN_DOCKER;
 	const program =
-		docker !== undefined && docker !== ""
-			? (JSON.parse(docker) as string[])
-			: [
-					"docker",
-				];
+		docker !== undefined && docker !== "" ? (JSON.parse(docker) as string[]) : ["docker"];
 	if (ctx.signal.aborted) {
 		throw new Error(`docker compose ${argv.join(" ")} was not started: the task was aborted`);
 	}
-	const proc = Bun.spawn(
-		[
-			...program,
-			...rest,
-		],
-		{
-			cwd: options.cwd === undefined ? ctx.cwd : resolve(ctx.cwd, options.cwd),
-			// A function task runs in its own worker, whose process env is exactly the task's resolved env.
-			env: {
-				...process.env,
-				...options.env,
-			},
-			stdin: stdinFor(run.stdin),
-			stdout: "inherit",
-			stderr: "inherit",
-		},
-	);
+	const proc = Bun.spawn([...program, ...rest], {
+		cwd: options.cwd === undefined ? ctx.cwd : resolve(ctx.cwd, options.cwd),
+		// A function task runs in its own worker, whose process env is exactly the task's resolved env.
+		env: { ...process.env, ...options.env },
+		stdin: stdinFor(run.stdin),
+		stdout: "inherit",
+		stderr: "inherit",
+	});
 	const onAbort = (): void => {
 		proc.kill();
 	};
-	ctx.signal.addEventListener("abort", onAbort, {
-		once: true,
-	});
+	ctx.signal.addEventListener("abort", onAbort, { once: true });
 	try {
 		const code = await proc.exited;
 		if (ctx.signal.aborted) {
@@ -258,7 +241,10 @@ export interface ComposeTasks {
  * the directory of the do.ts calling this, or the current directory when
  * imported outside dun.
  */
-export function compose(options: ComposeOptions = {}, baseDir: string = taskFileDir() ?? process.cwd()): ComposeTasks {
+export function compose(
+	options: ComposeOptions = {},
+	baseDir: string = taskFileDir() ?? process.cwd(),
+): ComposeTasks {
 	const group = options.group ?? "Docker";
 	const known = options.services;
 	const suggested = known === undefined ? discoverServices(options, baseDir) : undefined;
@@ -266,89 +252,45 @@ export function compose(options: ComposeOptions = {}, baseDir: string = taskFile
 		({
 			type: "string",
 			description,
-			...(required
-				? {
-						required: true,
-					}
-				: {}),
-			...(known !== undefined
-				? {
-						choices: known,
-					}
-				: {
-						suggest: suggested,
-					}),
+			...(required ? { required: true } : {}),
+			...(known !== undefined ? { choices: known } : { suggest: suggested }),
 		}) as const;
 	const svcList = (ctx: Ctx): string[] => {
 		const value = ctx.args.svc;
-		return typeof value === "string" && value !== ""
-			? [
-					value,
-				]
-			: [];
+		return typeof value === "string" && value !== "" ? [value] : [];
 	};
-	const wait =
-		options.wait === true
-			? [
-					"--wait",
-				]
-			: [];
+	const wait = options.wait === true ? ["--wait"] : [];
 	const up = (ctx: Ctx, extra: readonly string[] = []) =>
-		runCompose(options, ctx, [
-			"up",
-			"-d",
-			...extra,
-			...wait,
-			...svcList(ctx),
-		]);
+		runCompose(options, ctx, ["up", "-d", ...extra, ...wait, ...svcList(ctx)]);
 	const run = (fn: (ctx: Ctx) => Promise<void>) => (ctx: unknown) => fn(ctx as Ctx);
 
 	return {
 		up: task({
 			group,
 			desc: `Start the stack in the background${options.wait === true ? " and wait until it is healthy" : ""}`,
-			args: {
-				svc: svc("only this service", false),
-			},
-			positional: [
-				"svc",
-			],
+			args: { svc: svc("only this service", false) },
+			positional: ["svc"],
 			run: run((ctx) => up(ctx)),
 		}),
 		down: task({
 			group,
 			desc: "Stop and remove the stack's containers",
-			run: run((ctx) =>
-				runCompose(options, ctx, [
-					"down",
-				]),
-			),
+			run: run((ctx) => runCompose(options, ctx, ["down"])),
 		}),
 		restart: task({
 			group,
 			desc: "Stop the stack and start it again",
 			run: run(async (ctx) => {
-				await runCompose(options, ctx, [
-					"down",
-				]);
+				await runCompose(options, ctx, ["down"]);
 				await up(ctx);
 			}),
 		}),
 		rebuild: task({
 			group,
 			desc: "Rebuild images and recreate the containers",
-			args: {
-				svc: svc("only this service", false),
-			},
-			positional: [
-				"svc",
-			],
-			run: run((ctx) =>
-				up(ctx, [
-					"--build",
-					"--force-recreate",
-				]),
-			),
+			args: { svc: svc("only this service", false) },
+			positional: ["svc"],
+			run: run((ctx) => up(ctx, ["--build", "--force-recreate"])),
 		}),
 		fresh: task({
 			group,
@@ -356,14 +298,8 @@ export function compose(options: ComposeOptions = {}, baseDir: string = taskFile
 			destructive: true,
 			protect: options.protect ?? "prod",
 			run: run(async (ctx) => {
-				await runCompose(options, ctx, [
-					"down",
-					"-v",
-					"--remove-orphans",
-				]);
-				await up(ctx, [
-					"--build",
-				]);
+				await runCompose(options, ctx, ["down", "-v", "--remove-orphans"]);
+				await up(ctx, ["--build"]);
 			}),
 		}),
 		logs: task({
@@ -372,29 +308,15 @@ export function compose(options: ComposeOptions = {}, baseDir: string = taskFile
 			readonly: true,
 			args: {
 				svc: svc("only this service", false),
-				follow: {
-					type: "boolean",
-					short: "f",
-					description: "keep following",
-				},
-				tail: {
-					type: "string",
-					default: "200",
-					description: "lines from the end",
-				},
+				follow: { type: "boolean", short: "f", description: "keep following" },
+				tail: { type: "string", default: "200", description: "lines from the end" },
 			},
-			positional: [
-				"svc",
-			],
+			positional: ["svc"],
 			run: run((ctx) =>
 				runCompose(options, ctx, [
 					"logs",
 					`--tail=${String(ctx.args.tail)}`,
-					...(ctx.args.follow === true
-						? [
-								"--follow",
-							]
-						: []),
+					...(ctx.args.follow === true ? ["--follow"] : []),
 					...svcList(ctx),
 				]),
 			),
@@ -403,45 +325,21 @@ export function compose(options: ComposeOptions = {}, baseDir: string = taskFile
 			group,
 			desc: "List the stack's containers",
 			readonly: true,
-			run: run((ctx) =>
-				runCompose(options, ctx, [
-					"ps",
-				]),
-			),
+			run: run((ctx) => runCompose(options, ctx, ["ps"])),
 		}),
 		shell: task({
 			group,
 			desc: `Open a shell (${options.shell ?? "sh"}) in a running service`,
-			args: {
-				svc: svc("service", true),
-			},
-			positional: [
-				"svc",
-			],
-			run: run((ctx) =>
-				runCompose(options, ctx, [
-					"exec",
-					...svcList(ctx),
-					options.shell ?? "sh",
-				]),
-			),
+			args: { svc: svc("service", true) },
+			positional: ["svc"],
+			run: run((ctx) => runCompose(options, ctx, ["exec", ...svcList(ctx), options.shell ?? "sh"])),
 		}),
 		exec: task({
 			group,
 			desc: "Run a command in a running service: dun exec <svc> -- <cmd>",
-			args: {
-				svc: svc("service", true),
-			},
-			positional: [
-				"svc",
-			],
-			run: run((ctx) =>
-				runCompose(options, ctx, [
-					"exec",
-					...svcList(ctx),
-					...ctx.rest,
-				]),
-			),
+			args: { svc: svc("service", true) },
+			positional: ["svc"],
+			run: run((ctx) => runCompose(options, ctx, ["exec", ...svcList(ctx), ...ctx.rest])),
 		}),
 	};
 }

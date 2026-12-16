@@ -1,67 +1,27 @@
 import { z } from "zod";
+
 import { defineTasks, ns } from "../../../src/index";
 
 export default defineTasks(
 	{
 		hello: "echo hello-from-command",
-		pair: [
-			"echo first-command",
-			"echo second-command",
-		],
-		echoargs: {
-			desc: "Echo passthrough args",
-			run: "echo got",
-		},
-		fix: {
-			desc: "Pretend formatter",
-			run: () => console.log("STEP fix"),
-		},
-		typegen: {
-			run: () => console.log("STEP typegen"),
-		},
-		tsc: {
-			deps: [
-				"typegen",
-			],
-			run: () => console.log("STEP tsc"),
-		},
-		test: {
-			run: () => console.log("STEP test"),
-		},
-		gate: {
-			desc: "All checks in order",
-			steps: [
-				"fix",
-				"tsc",
-				"test",
-			],
-		},
+		pair: ["echo first-command", "echo second-command"],
+		echoargs: { desc: "Echo passthrough args", run: "echo got" },
+		fix: { desc: "Pretend formatter", run: () => console.log("STEP fix") },
+		typegen: { run: () => console.log("STEP typegen") },
+		tsc: { deps: ["typegen"], run: () => console.log("STEP tsc") },
+		test: { run: () => console.log("STEP test") },
+		gate: { desc: "All checks in order", steps: ["fix", "tsc", "test"] },
 		boom: {
 			run: () => {
 				throw new Error("boom failed");
 			},
 		},
-		cleanup: {
-			run: () => console.log("CLEANUP RAN"),
-		},
-		guarded: {
-			steps: [
-				"boom",
-			],
-			finally: [
-				"cleanup",
-			],
-		},
+		cleanup: { run: () => console.log("CLEANUP RAN") },
+		guarded: { steps: ["boom"], finally: ["cleanup"] },
 		feed: {
 			args: {
-				source: z
-					.enum([
-						"eco",
-						"metal",
-						"all",
-					])
-					.default("all")
-					.describe("which feed"),
+				source: z.enum(["eco", "metal", "all"]).default("all").describe("which feed"),
 				runs: z.coerce.number().int().min(1).default(1),
 				id: z
 					.string()
@@ -72,63 +32,37 @@ export default defineTasks(
 		},
 		logs: {
 			args: {
-				svc: {
-					type: "string",
-					choices: [
-						"api",
-						"web",
-					],
-					required: true,
-				},
-				follow: {
-					type: "boolean",
-					short: "f",
-				},
+				svc: { type: "string", choices: ["api", "web"], required: true },
+				follow: { type: "boolean", short: "f" },
 			},
-			positional: [
-				"svc",
-			],
+			positional: ["svc"],
 			run: ({ args }) => console.log(`LOGS ${args.svc} follow=${args.follow}`),
 		},
 		db: ns({
-			backup: {
-				run: () => console.log("DB BACKUP"),
-			},
+			backup: { run: () => console.log("DB BACKUP") },
 			reset: {
 				desc: "Reset the database",
-				deps: [
-					"backup",
-				],
+				deps: ["backup"],
 				protect: "prod",
 				run: ({ mode }) => console.log(`DB RESET in ${mode}`),
 			},
 		}),
 		whereami: {
-			envFiles: [
-				".env.platform",
-			],
-			env: z.object({
-				PLATFORM: z.string(),
-			}),
-			run: ({ env, mode, root, cwd }) => console.log(`MODE=${mode} PLATFORM=${env.PLATFORM} ROOTOK=${root === cwd}`),
+			envFiles: [".env.platform"],
+			env: z.object({ PLATFORM: z.string() }),
+			run: ({ env, mode, root, cwd }) =>
+				console.log(`MODE=${mode} PLATFORM=${env.PLATFORM} ROOTOK=${root === cwd}`),
 		},
 		nuke: {
 			confirm: "Really nuke everything?",
 			destructive: true,
 			run: () => console.log("NUKED"),
 		},
-		audit: {
-			readonly: true,
-			run: () => console.log("AUDIT OK"),
-		},
+		audit: { readonly: true, run: () => console.log("AUDIT OK") },
 		needs: {
 			requires: {
-				bin: [
-					"definitely-not-a-real-binary-xyz",
-				],
-				env: [
-					"DUN_TEST_NEVER_SET",
-				],
+				bin: ["definitely-not-a-real-binary-xyz"],
+				env: ["DUN_TEST_NEVER_SET"],
 				hint: "install the thing first",
 			},
 			run: () => console.log("NEEDS RAN"),
@@ -136,9 +70,7 @@ export default defineTasks(
 		server: {
 			desc: "HTTP service for bg tests",
 			persistent: true,
-			ready: {
-				port: Number(process.env.DUN_TEST_PORT ?? "65123"),
-			},
+			ready: { port: Number(process.env.DUN_TEST_PORT ?? "65123") },
 			run: async ({ signal }) => {
 				const server = Bun.serve({
 					port: Number(process.env.DUN_TEST_PORT ?? "65123"),
@@ -146,28 +78,12 @@ export default defineTasks(
 				});
 				console.log(`SERVER UP ${server.port}`);
 				await new Promise<void>((resolve) => {
-					signal.addEventListener("abort", () => resolve(), {
-						once: true,
-					});
+					signal.addEventListener("abort", () => resolve(), { once: true });
 				});
 				await server.stop(true);
 				console.log("SERVER DOWN");
 			},
 		},
 	},
-	{
-		modes: [
-			"dev",
-			"prod",
-		],
-		hooks: {
-			"pre-commit": {
-				steps: [
-					"fix",
-					"test",
-				],
-				restage: true,
-			},
-		},
-	},
+	{ modes: ["dev", "prod"], hooks: { "pre-commit": { steps: ["fix", "test"], restage: true } } },
 );

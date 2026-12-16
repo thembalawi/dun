@@ -1,4 +1,5 @@
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
+
 import { defineTasks } from "../../../src/index";
 
 const bump = (file: string): number => {
@@ -10,13 +11,8 @@ const bump = (file: string): number => {
 export default defineTasks({
 	flaky: {
 		desc: "Fails until attempt 3, then succeeds (cacheable)",
-		inputs: [
-			"src/**",
-		],
-		retry: {
-			attempts: 3,
-			delayMs: 50,
-		},
+		inputs: ["src/**"],
+		retry: { attempts: 3, delayMs: 50 },
 		run: () => {
 			const attempt = bump("flaky-counter.txt");
 			console.log(`FLAKY attempt=${attempt}`);
@@ -36,10 +32,7 @@ export default defineTasks({
 	},
 	"slow-retry": {
 		desc: "Fails fast, then waits 5s before retrying — abort should cancel",
-		retry: {
-			attempts: 2,
-			delayMs: 5000,
-		},
+		retry: { attempts: 2, delayMs: 5000 },
 		run: () => {
 			bump("slow-retry-counter.txt");
 			console.log("SLOW-RETRY ATTEMPT");

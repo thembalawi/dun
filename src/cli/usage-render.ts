@@ -15,18 +15,17 @@ const DAY = 24 * 60 * 60 * 1000;
 export function parseSince(value: string, now = Date.now()): number {
 	const relative = /^(\d+)([hdw])$/.exec(value);
 	if (relative !== null) {
-		const unit = {
-			h: 60 * 60 * 1000,
-			d: DAY,
-			w: 7 * DAY,
-		}[relative[2] as "h" | "d" | "w"];
+		const unit = { h: 60 * 60 * 1000, d: DAY, w: 7 * DAY }[relative[2] as "h" | "d" | "w"];
 		return now - Number(relative[1]) * unit;
 	}
 	const date = Date.parse(value);
 	if (/^\d{4}-\d{2}-\d{2}/.test(value) && !Number.isNaN(date)) {
 		return date;
 	}
-	throw new DunError("usage", `--since "${value}": use a span like 30d, 2w, 12h, or a date like 2026-10-01.`);
+	throw new DunError(
+		"usage",
+		`--since "${value}": use a span like 30d, 2w, 12h, or a date like 2026-10-01.`,
+	);
 }
 
 function day(t: number, now: number): string {
@@ -35,11 +34,7 @@ function day(t: number, now: number): string {
 	return date.toLocaleDateString("en-US", {
 		month: "short",
 		day: "numeric",
-		...(sameYear
-			? {}
-			: {
-					year: "numeric",
-				}),
+		...(sameYear ? {} : { year: "numeric" }),
 	});
 }
 
@@ -76,7 +71,9 @@ function table(rows: string[][], align: ("l" | "r")[]): string[] {
 	const widths = align.map((_, i) => Math.max(...rows.map((r) => (r[i] ?? "").length)));
 	return rows.map((row) =>
 		row
-			.map((cell, i) => (align[i] === "r" ? cell.padStart(widths[i] as number) : cell.padEnd(widths[i] as number)))
+			.map((cell, i) =>
+				align[i] === "r" ? cell.padStart(widths[i] as number) : cell.padEnd(widths[i] as number),
+			)
 			.join("  ")
 			.trimEnd(),
 	);
@@ -92,7 +89,9 @@ function header(report: UsageReport): string {
 	if (report.runs === 0) {
 		parts.push("no runs recorded yet — dun records every run from now on (.dun/usage.jsonl)");
 	} else {
-		parts.push(`${plural(report.runs, "run")} recorded since ${day(report.firstRun as number, report.now)}`);
+		parts.push(
+			`${plural(report.runs, "run")} recorded since ${day(report.firstRun as number, report.now)}`,
+		);
 	}
 	if (report.since !== undefined) {
 		parts.push(`window: since ${day(report.since, report.now)}`);
@@ -103,32 +102,24 @@ function header(report: UsageReport): string {
 /** Note on a never-run task that was added after tracking began: it has had less time. */
 function addedNote(report: UsageReport, task: TaskUsage): string {
 	const { now, trackedSince } = report;
-	return task.firstSeen !== undefined
-		&& trackedSince !== undefined
-		&& task.firstSeen - trackedSince > DAY
-		&& now - task.firstSeen < YOUNG_MS
+	return task.firstSeen !== undefined &&
+		trackedSince !== undefined &&
+		task.firstSeen - trackedSince > DAY &&
+		now - task.firstSeen < YOUNG_MS
 		? `added ${ago(task.firstSeen, now)}`
 		: "";
 }
 
 export function renderUsage(report: UsageReport, all: boolean): string {
 	const { now } = report;
-	const lines: string[] = [
-		header(report),
-	];
+	const lines: string[] = [header(report)];
 
 	const ran = report.tasks.filter((t) => !t.neverRun);
 	if (ran.length > 0) {
 		lines.push("", bold(`ran — ${ran.length} of ${plural(report.tasks.length, "task")}`));
 		const rendered = table(
 			[
-				[
-					"",
-					"runs",
-					"last",
-					"avg",
-					"fails",
-				],
+				["", "runs", "last", "avg", "fails"],
 				...ran.map((t) => [
 					t.name,
 					String(t.runs),
@@ -137,13 +128,7 @@ export function renderUsage(report: UsageReport, all: boolean): string {
 					num(t.fails),
 				]),
 			],
-			[
-				"l",
-				"r",
-				"r",
-				"r",
-				"r",
-			],
+			["l", "r", "r", "r", "r"],
 		);
 		lines.push(dim(`  ${rendered[0]}`), ...rendered.slice(1).map((r) => `  ${r}`));
 	}
@@ -165,26 +150,18 @@ export function renderUsage(report: UsageReport, all: boolean): string {
 			t.kind === "script" ? "package.json" : (t.group ?? ""),
 			addedNote(report, t),
 		]);
-		for (const row of table(rows, [
-			"l",
-			"l",
-			"l",
-		])) {
+		for (const row of table(rows, ["l", "l", "l"])) {
 			lines.push(`  ${yellow("○")} ${row}`);
 		}
 		if (folded.length > 0) {
 			const byPkg = new Map<string, string[]>();
 			for (const t of folded) {
-				const [pkg, local] = t.name.split("#") as [
-					string,
-					string,
-				];
-				byPkg.set(pkg, [
-					...(byPkg.get(pkg) ?? []),
-					local,
-				]);
+				const [pkg, local] = t.name.split("#") as [string, string];
+				byPkg.set(pkg, [...(byPkg.get(pkg) ?? []), local]);
 			}
-			lines.push(dim(`  workspace scripts (turbo, bun --filter or a container may still run them):`));
+			lines.push(
+				dim(`  workspace scripts (turbo, bun --filter or a container may still run them):`),
+			);
 			for (const [pkg, names] of byPkg) {
 				lines.push(`  ${yellow("○")} ${pkg}: ${names.join(", ")}`);
 			}
@@ -195,10 +172,14 @@ export function renderUsage(report: UsageReport, all: boolean): string {
 
 	const counts: string[] = [];
 	if (report.modes.length > 0 && report.runs > 0) {
-		counts.push(`${bold("modes")}  ${report.modes.map((m) => `${m.name} ${m.runs}`).join(dim(" · "))}`);
+		counts.push(
+			`${bold("modes")}  ${report.modes.map((m) => `${m.name} ${m.runs}`).join(dim(" · "))}`,
+		);
 	}
 	if (report.hooks.length > 0) {
-		counts.push(`${bold("hooks")}  ${report.hooks.map((h) => `${h.name} ${h.runs}`).join(dim(" · "))}`);
+		counts.push(
+			`${bold("hooks")}  ${report.hooks.map((h) => `${h.name} ${h.runs}`).join(dim(" · "))}`,
+		);
 	}
 	if (counts.length > 0) {
 		lines.push("", ...counts);
@@ -213,7 +194,10 @@ export function renderUsage(report: UsageReport, all: boolean): string {
 			),
 		);
 	}
-	lines.push("", dim("one task: dun usage <task> · a window: --since 30d · for scripts and agents: --json"));
+	lines.push(
+		"",
+		dim("one task: dun usage <task> · a window: --since 30d · for scripts and agents: --json"),
+	);
 	return lines.join("\n");
 }
 
@@ -231,9 +215,7 @@ export function renderTaskUsage(report: UsageReport, task: TaskUsage): string {
 		const added = addedNote(report, task);
 		row("runs", yellow(`never run${added !== "" ? ` (${added})` : ""}`));
 	} else {
-		const runs: string[] = [
-			plural(task.runs, "run"),
-		];
+		const runs: string[] = [plural(task.runs, "run")];
 		if (task.last !== undefined) {
 			runs.push(`last ${ago(task.last, now)}`);
 		}
@@ -244,7 +226,10 @@ export function renderTaskUsage(report: UsageReport, task: TaskUsage): string {
 			runs.push(`${task.fails} failed`);
 		}
 		row("runs", runs.join(" · "));
-		row("asked by", `you ${task.you} · agents ${task.agent} · hooks ${task.hook} · as a dependency ${task.dep}`);
+		row(
+			"asked by",
+			`you ${task.you} · agents ${task.agent} · hooks ${task.hook} · as a dependency ${task.dep}`,
+		);
 	}
 	if (task.firstSeen !== undefined) {
 		row("tracked", `since ${day(task.firstSeen, now)}`);
@@ -266,12 +251,7 @@ export function renderTaskUsage(report: UsageReport, task: TaskUsage): string {
 				dim(`of ${plural(f.runs, "run")} since added`),
 			];
 		});
-		for (const r of table(rows, [
-			"l",
-			"l",
-			"l",
-			"l",
-		])) {
+		for (const r of table(rows, ["l", "l", "l", "l"])) {
 			lines.push(`    ${r}`);
 		}
 	}

@@ -3,9 +3,7 @@ import { defineTasks } from "../../../src/index";
 export default defineTasks({
 	build: {
 		desc: "Rebuild when inputs change",
-		inputs: [
-			"src/**/*.txt",
-		],
+		inputs: ["src/**/*.txt"],
 		run: async () => {
 			const content = (await Bun.file("src/input.txt").text()).trim();
 			console.log(`BUILT content=${content}`);
@@ -13,12 +11,8 @@ export default defineTasks({
 	},
 	report: {
 		desc: "Depends on build",
-		deps: [
-			"build",
-		],
-		inputs: [
-			"src/**/*.txt",
-		],
+		deps: ["build"],
+		inputs: ["src/**/*.txt"],
 		run: async () => {
 			console.log("REPORTED");
 		},
@@ -26,9 +20,7 @@ export default defineTasks({
 	server: {
 		desc: "Watchable service",
 		persistent: true,
-		watch: [
-			"src/**/*.txt",
-		],
+		watch: ["src/**/*.txt"],
 		run: async ({ signal }) => {
 			console.log(`SERVER up pid=${process.pid}`);
 			for (let i = 0; i < 600; i++) {

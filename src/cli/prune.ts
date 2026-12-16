@@ -12,6 +12,7 @@
 
 import { copyFileSync, existsSync, mkdirSync, rmSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
+
 import { DunError, EXIT } from "~/core/errors";
 import { dim, green } from "~/core/logger";
 import { enumerateMembers, findWorkspaceRoot } from "~/core/workspaces";
@@ -20,11 +21,7 @@ import { enumerateMembers, findWorkspaceRoot } from "~/core/workspaces";
  * Root-level files bun install reads besides package.json. Not .npmrc: it
  * often carries registry tokens, which must not end up in an image layer.
  */
-const ROOT_FILES = [
-	"bun.lock",
-	"bun.lockb",
-	"bunfig.toml",
-];
+const ROOT_FILES = ["bun.lock", "bun.lockb", "bunfig.toml"];
 
 function nearestPackageDir(start: string): string | undefined {
 	let dir = resolve(start);
@@ -44,18 +41,15 @@ export async function pruneCommand(out: string): Promise<number> {
 	const ws = findWorkspaceRoot(process.cwd());
 	const rootDir = ws?.rootDir ?? nearestPackageDir(process.cwd());
 	if (rootDir === undefined) {
-		throw new DunError("config-not-found", "prune: no package.json found in this directory or any parent.");
+		throw new DunError(
+			"config-not-found",
+			"prune: no package.json found in this directory or any parent.",
+		);
 	}
 	const outDir = resolve(rootDir, out, "json");
-	rmSync(outDir, {
-		recursive: true,
-		force: true,
-	});
+	rmSync(outDir, { recursive: true, force: true });
 
-	const files = [
-		"package.json",
-		...ROOT_FILES.filter((name) => existsSync(join(rootDir, name))),
-	];
+	const files = ["package.json", ...ROOT_FILES.filter((name) => existsSync(join(rootDir, name)))];
 	if (ws !== undefined) {
 		for (const member of await enumerateMembers(ws)) {
 			files.push(relative(rootDir, join(member.dir, "package.json")));
@@ -63,9 +57,7 @@ export async function pruneCommand(out: string): Promise<number> {
 	}
 	for (const rel of files) {
 		const to = join(outDir, rel);
-		mkdirSync(dirname(to), {
-			recursive: true,
-		});
+		mkdirSync(dirname(to), { recursive: true });
 		copyFileSync(join(rootDir, rel), to);
 	}
 	const shown = relative(process.cwd(), outDir).replaceAll("\\", "/") || ".";

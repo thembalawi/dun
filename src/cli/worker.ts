@@ -53,10 +53,7 @@ async function taskFor(message: RunMessage): Promise<Task> {
 	}
 	// Present the qualified name so logs and errors match the parent
 	// (two workspace members may share a local name).
-	return {
-		...task,
-		name: message.fullName ?? task.name,
-	};
+	return { ...task, name: message.fullName ?? task.name };
 }
 
 /** How long a worker waits for the parent's ack before it exits anyway. */
@@ -70,10 +67,7 @@ export async function workerCommand(): Promise<number> {
 		acknowledge = done;
 	});
 
-	const outcome = await new Promise<{
-		code: number;
-		message: ResultMessage;
-	}>((resolve) => {
+	const outcome = await new Promise<{ code: number; message: ResultMessage }>((resolve) => {
 		process.on("message", (message: RunMessage | AbortMessage | AckMessage) => {
 			if (message.type === "ack") {
 				acknowledge();
@@ -102,26 +96,11 @@ export async function workerCommand(): Promise<number> {
 					const output = await runTaskFunction(runTask, ctx);
 					resolve({
 						code: 0,
-						message: {
-							type: "result",
-							ok: true,
-							...(output === undefined
-								? {}
-								: {
-										output,
-									}),
-						},
+						message: { type: "result", ok: true, ...(output === undefined ? {} : { output }) },
 					});
 				} catch (error) {
 					const messageText = error instanceof Error ? error.message : String(error);
-					resolve({
-						code: 1,
-						message: {
-							type: "result",
-							ok: false,
-							error: messageText,
-						},
-					});
+					resolve({ code: 1, message: { type: "result", ok: false, error: messageText } });
 				}
 			})();
 		});

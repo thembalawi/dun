@@ -12,12 +12,7 @@ import { hasBody } from "~/core/executor";
 import { dim, stderrLine, yellow } from "~/core/logger";
 import type { Task } from "~/core/model";
 
-const FALSY = new Set([
-	"",
-	"0",
-	"false",
-	"no",
-]);
+const FALSY = new Set(["", "0", "false", "no"]);
 
 export function readonlyMode(env: Record<string, string | undefined> = process.env): boolean {
 	const value = env.DUN_READONLY;
@@ -28,14 +23,14 @@ export function assertReadonlyAllowed(planned: readonly Task[]): void {
 	if (!readonlyMode()) {
 		return;
 	}
-	const refused = planned.filter((task) => hasBody(task) && !task.readonly).map((task) => task.name);
+	const refused = planned
+		.filter((task) => hasBody(task) && !task.readonly)
+		.map((task) => task.name);
 	if (refused.length > 0) {
 		throw new DunError(
 			"refused",
 			`DUN_READONLY is set: refusing ${refused.map((n) => `"${n}"`).join(", ")} (not marked readonly: true).`,
-			{
-				refused,
-			},
+			{ refused },
 		);
 	}
 }
@@ -54,13 +49,7 @@ export function assertModesAllowed(planned: readonly Task[], mode: string): void
 	throw new DunError(
 		"refused",
 		`${lines.join("; ")}. This run is in ${mode === "" ? "no" : mode} mode — nothing was run.${first.modes.length === 1 ? ` Re-run with --mode ${first.modes[0]}.` : ""}`,
-		{
-			mode,
-			refused: refused.map((task) => ({
-				task: task.name,
-				modes: task.modes,
-			})),
-		},
+		{ mode, refused: refused.map((task) => ({ task: task.name, modes: task.modes })) },
 	);
 }
 
@@ -86,18 +75,8 @@ function canAsk(): boolean {
 
 export function confirmPlan(planned: readonly Task[], mode: string, yes: boolean): void {
 	const questions = planned
-		.map((task) => ({
-			task,
-			question: confirmQuestion(task, mode),
-		}))
-		.filter(
-			(
-				q,
-			): q is {
-				task: Task;
-				question: string;
-			} => q.question !== undefined,
-		);
+		.map((task) => ({ task, question: confirmQuestion(task, mode) }))
+		.filter((q): q is { task: Task; question: string } => q.question !== undefined);
 	if (questions.length === 0) {
 		return;
 	}
@@ -110,9 +89,7 @@ export function confirmPlan(planned: readonly Task[], mode: string, yes: boolean
 		throw new DunError(
 			"refused",
 			`${names} ${questions.length === 1 ? "asks" : "ask"} for confirmation and there is no terminal to ask in. Re-run with --yes to confirm.`,
-			{
-				tasks: questions.map((q) => q.task.name),
-			},
+			{ tasks: questions.map((q) => q.task.name) },
 		);
 	}
 	for (const { question } of questions) {

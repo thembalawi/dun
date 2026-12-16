@@ -1,10 +1,12 @@
 import { describe, expect, test } from "bun:test";
+
 import { parseCli } from "~/cli/parse";
 import { ago, duration, parseSince, renderTaskUsage, renderUsage } from "~/cli/usage-render";
 import { givenFlags } from "~/core/argspec";
 import { DunError } from "~/core/errors";
 import type { UsageReport } from "~/core/usage-report";
 import { analyzeUsage } from "~/core/usage-report";
+
 import { doTask, project, scriptTask } from "./usage-helpers";
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -12,24 +14,11 @@ const DAY = 24 * 60 * 60 * 1000;
 describe("givenFlags", () => {
 	const base = doTask("feed", {
 		args: {
-			source: {
-				type: "string",
-				choices: [
-					"eco",
-					"all",
-				],
-			},
-			id: {
-				type: "string",
-			},
-			verbose: {
-				type: "boolean",
-				short: "v",
-			},
+			source: { type: "string", choices: ["eco", "all"] },
+			id: { type: "string" },
+			verbose: { type: "boolean", short: "v" },
 		},
-		positional: [
-			"id",
-		],
+		positional: ["id"],
 		run: "echo",
 	});
 	// Array flags come from schemas (z.array(z.enum(...))).
@@ -40,10 +29,7 @@ describe("givenFlags", () => {
 			tags: {
 				...(base.args.source as NonNullable<(typeof base.args)["source"]>),
 				type: "array" as const,
-				choices: [
-					"a",
-					"b",
-				],
+				choices: ["a", "b"],
 			},
 			id: base.args.id as NonNullable<(typeof base.args)["id"]>,
 			verbose: base.args.verbose as NonNullable<(typeof base.args)["verbose"]>,
@@ -52,47 +38,19 @@ describe("givenFlags", () => {
 
 	test("names only, values for choice flags; bare words fill positional flags", () => {
 		expect(
-			givenFlags(feed, [
-				"C-0007",
-				"--source",
-				"eco",
-				"-v",
-				"--tags=a",
-				"--tags",
-				"b",
-			]),
-		).toEqual([
-			"source=eco",
-			"tags=a",
-			"tags=b",
-			"id",
-			"verbose",
-		]);
+			givenFlags(feed, ["C-0007", "--source", "eco", "-v", "--tags=a", "--tags", "b"]),
+		).toEqual(["source=eco", "tags=a", "tags=b", "id", "verbose"]);
 	});
 
 	test("a value outside the choices keeps only the name; bad argv gives nothing", () => {
-		expect(
-			givenFlags(feed, [
-				"--source=wat",
-			]),
-		).toEqual([
-			"source",
-		]);
-		expect(
-			givenFlags(feed, [
-				"--nope",
-			]),
-		).toEqual([]);
+		expect(givenFlags(feed, ["--source=wat"])).toEqual(["source"]);
+		expect(givenFlags(feed, ["--nope"])).toEqual([]);
 	});
 });
 
 describe("dun usage parsing", () => {
 	test("defaults", () => {
-		expect(
-			parseCli([
-				"usage",
-			]).command,
-		).toMatchObject({
+		expect(parseCli(["usage"]).command).toMatchObject({
 			kind: "usage",
 			task: [],
 			since: undefined,
@@ -112,10 +70,7 @@ describe("dun usage parsing", () => {
 		]);
 		expect(command).toMatchObject({
 			kind: "usage",
-			task: [
-				"db",
-				"reset",
-			],
+			task: ["db", "reset"],
 			since: "30d",
 			all: true,
 		});
@@ -161,82 +116,32 @@ describe("rendering", () => {
 	const now = 100 * DAY;
 	const tasks = [
 		doTask("gate", {
-			steps: [
-				"fix",
-			],
-			args: {
-				fast: {
-					type: "boolean",
-				},
-				level: {
-					type: "string",
-					choices: [
-						"low",
-						"high",
-					],
-				},
-			},
+			steps: ["fix"],
+			args: { fast: { type: "boolean" }, level: { type: "string", choices: ["low", "high"] } },
 		}),
 		doTask("fix", "bun run format"),
 		scriptTask("format", "biome check --write ."),
 		doTask("dead", "echo dead"),
-		{
-			...doTask("lint", "echo lint"),
-			name: "@x/web#lint",
-		},
+		{ ...doTask("lint", "echo lint"), name: "@x/web#lint" },
 	];
-	const p = project(tasks, {
-		modes: [
-			"dev",
-		],
-	});
-	const runs = Array.from(
-		{
-			length: 3,
-		},
-		(_, i) => ({
-			id: `g${i}`,
-			t: now - (i + 1) * 3_600_000,
-			via: "cli" as const,
-			agent: i === 0 ? "claude-code" : undefined,
-			tasks: [
-				"gate",
-			],
-			ran: [
-				"fix",
-				"gate",
-			],
-			flags:
-				i === 0
-					? [
-							"level=high",
-						]
-					: [],
-			mode: "dev",
-		}),
-	);
+	const p = project(tasks, { modes: ["dev"] });
+	const runs = Array.from({ length: 3 }, (_, i) => ({
+		id: `g${i}`,
+		t: now - (i + 1) * 3_600_000,
+		via: "cli" as const,
+		agent: i === 0 ? "claude-code" : undefined,
+		tasks: ["gate"],
+		ran: ["fix", "gate"],
+		flags: i === 0 ? ["level=high"] : [],
+		mode: "dev",
+	}));
 	const report: UsageReport = analyzeUsage({
 		project: p,
 		starts: runs,
 		ends: new Map([
-			[
-				"g0",
-				{
-					end: "g0",
-					t: now,
-					ok: false,
-					ms: {
-						gate: 134_000,
-					},
-					failed: [
-						"gate",
-					],
-				},
-			],
+			["g0", { end: "g0", t: now, ok: false, ms: { gate: 134_000 }, failed: ["gate"] }],
 		]),
-		seen: {
-			gate: now - DAY,
-		},
+		seen: { gate: now - DAY },
 		now,
 	});
 
@@ -258,13 +163,7 @@ describe("rendering", () => {
 
 	test("--all lists workspace scripts one per line; an empty log says so", () => {
 		expect(renderUsage(report, true)).toMatch(/○ @x\/web#lint/);
-		const empty = analyzeUsage({
-			project: p,
-			starts: [],
-			ends: new Map(),
-			seen: {},
-			now,
-		});
+		const empty = analyzeUsage({ project: p, starts: [], ends: new Map(), seen: {}, now });
 		const text = renderUsage(empty, false);
 		expect(text).toContain("no runs recorded yet");
 		expect(text).toContain("never run — 5 of 5 tasks");
@@ -272,22 +171,8 @@ describe("rendering", () => {
 
 	test("every task ran: says so", () => {
 		const one = analyzeUsage({
-			project: project([
-				doTask("only", "echo"),
-			]),
-			starts: [
-				{
-					id: "x",
-					t: now - 1000,
-					via: "cli",
-					tasks: [
-						"only",
-					],
-					ran: [
-						"only",
-					],
-				},
-			],
+			project: project([doTask("only", "echo")]),
+			starts: [{ id: "x", t: now - 1000, via: "cli", tasks: ["only"], ran: ["only"] }],
 			ends: new Map(),
 			seen: {},
 			now,

@@ -1,13 +1,12 @@
 import { z } from "zod";
+
 import { defineTasks, task } from "../../../src/index";
 
 export default defineTasks({
 	lint: {
 		group: "Verify",
 		desc: "Lint the sources",
-		inputs: [
-			"src/**/*.ts",
-		],
+		inputs: ["src/**/*.ts"],
 		run: async ({ $ }) => {
 			await $`sleep 0.4`;
 			console.log("checked 12 files");
@@ -16,10 +15,7 @@ export default defineTasks({
 	typecheck: {
 		group: "Verify",
 		desc: "Type-check the sources",
-		inputs: [
-			"src/**/*.ts",
-			"tsconfig.json",
-		],
+		inputs: ["src/**/*.ts", "tsconfig.json"],
 		run: async ({ $ }) => {
 			await $`sleep 0.6`;
 			console.log("no type errors");
@@ -28,9 +24,7 @@ export default defineTasks({
 	test: {
 		group: "Verify",
 		desc: "Run the test suite",
-		inputs: [
-			"src/**/*.ts",
-		],
+		inputs: ["src/**/*.ts"],
 		run: async ({ $ }) => {
 			await $`sleep 0.8`;
 			console.log("48 passed");
@@ -39,17 +33,9 @@ export default defineTasks({
 	build: {
 		group: "Release",
 		desc: "Bundle the app",
-		deps: [
-			"lint",
-			"typecheck",
-			"test",
-		],
-		inputs: [
-			"src/**/*.ts",
-		],
-		outputs: [
-			"dist/**",
-		],
+		deps: ["lint", "typecheck", "test"],
+		inputs: ["src/**/*.ts"],
+		outputs: ["dist/**"],
 		run: async ({ $ }) => {
 			await $`mkdir -p dist`;
 			await Bun.write("dist/app.js", "console.log('app');\n");
@@ -59,24 +45,17 @@ export default defineTasks({
 	deploy: task({
 		group: "Release",
 		desc: "Ship a build to an environment",
-		deps: [
-			"build",
-		],
+		deps: ["build"],
 		args: {
 			env: {
 				type: "string",
-				choices: [
-					"staging",
-					"production",
-				],
+				choices: ["staging", "production"],
 				default: "staging",
 				description: "target environment",
 			},
 			replicas: z.coerce.number().int().min(1).max(8).default(2),
 		},
-		env: z.object({
-			DEPLOY_TOKEN: z.string().min(8),
-		}),
+		env: z.object({ DEPLOY_TOKEN: z.string().min(8) }),
 		run: async ({ args, log }) => {
 			log.info(`deployed to ${args.env} on ${args.replicas} instances`);
 		},

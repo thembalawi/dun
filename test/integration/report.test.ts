@@ -1,16 +1,15 @@
 import { describe, expect, test } from "bun:test";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
+
 import type { RunReport } from "~/core/report";
+
 import { copyFixture, runCli } from "./helpers";
 
 describe("run report (--json)", () => {
 	test("stdout is a single parseable report; logs stay on stderr", async () => {
 		const dir = copyFixture("diamond");
-		const result = await runCli(dir, [
-			"--json",
-			"d",
-		]);
+		const result = await runCli(dir, ["--json", "d"]);
 		expect(result.exitCode).toBe(0);
 		// The whole stdout must parse — task logs may not leak into it.
 		const report = JSON.parse(result.stdout) as RunReport;
@@ -20,13 +19,7 @@ describe("run report (--json)", () => {
 		expect(report.tasks).toHaveLength(4);
 		expect(report.tasks[0]?.name).toBe("a");
 		expect(report.tasks.at(-1)?.name).toBe("d");
-		expect(report.summary).toEqual({
-			ok: 4,
-			failed: 0,
-			skipped: 0,
-			cached: 0,
-			running: 0,
-		});
+		expect(report.summary).toEqual({ ok: 4, failed: 0, skipped: 0, cached: 0, running: 0 });
 		expect(report.timing.criticalPath[0]).toBe("a");
 		expect(report.timing.criticalPath.at(-1)).toBe("d");
 		expect(report.timing.criticalPathMs).toBeLessThanOrEqual(report.timing.totalMs);
@@ -39,16 +32,7 @@ describe("run report (--json)", () => {
 
 	test("failure: report still emitted, error JSON on stderr, exit 1", async () => {
 		const dir = copyFixture("fail");
-		const result = await runCli(
-			dir,
-			[
-				"--json",
-				"all",
-			],
-			{
-				DUN_TEST_FAST_SLOW: "1",
-			},
-		);
+		const result = await runCli(dir, ["--json", "all"], { DUN_TEST_FAST_SLOW: "1" });
 		expect(result.exitCode).toBe(1);
 		const report = JSON.parse(result.stdout) as RunReport;
 		expect(report.ok).toBe(false);
@@ -61,13 +45,8 @@ describe("run report (--json)", () => {
 
 	test("cache hits are reported", async () => {
 		const dir = copyFixture("cache");
-		await runCli(dir, [
-			"compile",
-		]);
-		const result = await runCli(dir, [
-			"--json",
-			"compile",
-		]);
+		await runCli(dir, ["compile"]);
+		const result = await runCli(dir, ["--json", "compile"]);
 		expect(result.exitCode).toBe(0);
 		const report = JSON.parse(result.stdout) as RunReport;
 		expect(report.tasks[0]?.cache).toBe("hit");
@@ -76,10 +55,7 @@ describe("run report (--json)", () => {
 
 	test("--profile writes a Chrome trace with parallel lanes", async () => {
 		const dir = copyFixture("diamond");
-		const result = await runCli(dir, [
-			"--profile=trace.json",
-			"d",
-		]);
+		const result = await runCli(dir, ["--profile=trace.json", "d"]);
 		expect(result.exitCode).toBe(0);
 		const tracePath = join(dir, "trace.json");
 		expect(existsSync(tracePath)).toBe(true);
@@ -98,8 +74,8 @@ describe("run report (--json)", () => {
 		expect(b).toBeDefined();
 		expect(c).toBeDefined();
 		const overlap =
-			(b?.ts as number) < (c?.ts as number) + (c?.dur as number)
-			&& (c?.ts as number) < (b?.ts as number) + (b?.dur as number);
+			(b?.ts as number) < (c?.ts as number) + (c?.dur as number) &&
+			(c?.ts as number) < (b?.ts as number) + (b?.dur as number);
 		if (overlap) {
 			expect(b?.tid).not.toBe(c?.tid);
 		}
@@ -107,30 +83,20 @@ describe("run report (--json)", () => {
 
 	test("human summary line includes total and critical path", async () => {
 		const dir = copyFixture("diamond");
-		const result = await runCli(dir, [
-			"d",
-		]);
+		const result = await runCli(dir, ["d"]);
 		expect(result.exitCode).toBe(0);
 		expect(result.stderr).toMatch(/— 4 ok · \d+(\.\d+)?m?s total · critical path/);
 	});
 
 	test("--watch --json is a usage error", async () => {
 		const dir = copyFixture("diamond");
-		const result = await runCli(dir, [
-			"--watch",
-			"--json",
-			"d",
-		]);
+		const result = await runCli(dir, ["--watch", "--json", "d"]);
 		expect(result.exitCode).toBe(2);
 	});
 
 	test("--watch --profile is a usage error", async () => {
 		const dir = copyFixture("diamond");
-		const result = await runCli(dir, [
-			"--watch",
-			"--profile=t.json",
-			"d",
-		]);
+		const result = await runCli(dir, ["--watch", "--profile=t.json", "d"]);
 		expect(result.exitCode).toBe(2);
 	});
 });

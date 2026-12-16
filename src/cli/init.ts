@@ -2,6 +2,7 @@
 
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+
 import { DunError, EXIT } from "~/core/errors";
 import { STATE_DIR } from "~/core/identity";
 import { green } from "~/core/logger";

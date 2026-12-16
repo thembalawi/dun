@@ -12,6 +12,7 @@
 
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
+
 import { $ } from "bun";
 
 export const ROOT = join(import.meta.dir, "..");
@@ -86,9 +87,7 @@ const ESC = String.fromCharCode(27);
 const CSI = new RegExp(`${ESC}\\[([0-9;]*)([A-Za-z])`, "g");
 
 function applyCodes(style: Style, codes: number[]): Style {
-	const next = {
-		...style,
-	};
+	const next = { ...style };
 	for (const code of codes) {
 		if (code === 0) {
 			next.fg = null;
@@ -119,14 +118,8 @@ function applyCodes(style: Style, codes: number[]): Style {
  * same style are merged, empty spans are removed and trailing blanks trimmed.
  */
 export function parseAnsi(input: string): Line[] {
-	const lines: Line[] = [
-		[],
-	];
-	let style: Style = {
-		fg: null,
-		bold: false,
-		dim: false,
-	};
+	const lines: Line[] = [[]];
+	let style: Style = { fg: null, bold: false, dim: false };
 
 	const push = (text: string) => {
 		const parts = text.replaceAll("\r", "").split("\n");
@@ -139,15 +132,15 @@ export function parseAnsi(input: string): Line[] {
 			}
 			const line = lines.at(-1) as Line;
 			const last = line.at(-1);
-			if (last !== undefined && last.fg === style.fg && last.bold === style.bold && last.dim === style.dim) {
+			if (
+				last !== undefined &&
+				last.fg === style.fg &&
+				last.bold === style.bold &&
+				last.dim === style.dim
+			) {
 				last.text += part;
 			} else {
-				line.push({
-					text: part,
-					fg: style.fg,
-					bold: style.bold,
-					dim: style.dim,
-				});
+				line.push({ text: part, fg: style.fg, bold: style.bold, dim: style.dim });
 			}
 		});
 	};
@@ -158,14 +151,7 @@ export function parseAnsi(input: string): Line[] {
 		cursor = match.index + match[0].length;
 		if (match[2] === "m") {
 			const raw = match[1] ?? "";
-			style = applyCodes(
-				style,
-				raw === ""
-					? [
-							0,
-						]
-					: raw.split(";").map((code) => Number(code)),
-			);
+			style = applyCodes(style, raw === "" ? [0] : raw.split(";").map((code) => Number(code)));
 		}
 	}
 	push(input.slice(cursor));
@@ -192,9 +178,7 @@ export function wrapLines(lines: Line[], columns: number): Line[] {
 		let row: Line = [];
 		let used = 0;
 		for (const span of line) {
-			let rest = [
-				...span.text,
-			];
+			let rest = [...span.text];
 			while (rest.length > 0) {
 				if (used === columns) {
 					out.push(row);
@@ -202,10 +186,7 @@ export function wrapLines(lines: Line[], columns: number): Line[] {
 					used = 0;
 				}
 				const take = rest.slice(0, columns - used);
-				row.push({
-					...span,
-					text: take.join(""),
-				});
+				row.push({ ...span, text: take.join("") });
 				used += take.length;
 				rest = rest.slice(take.length);
 			}
@@ -291,11 +272,7 @@ export function inPlanOrder(lines: Line[]): Line[] {
 		return index === -1 ? TASK_ORDER.length : index;
 	};
 	blocks.sort((a, b) => rank(a) - rank(b));
-	return [
-		...blocks.flat(),
-		...current,
-		...tail,
-	];
+	return [...blocks.flat(), ...current, ...tail];
 }
 
 // ---------------------------------------------------------------------------
@@ -322,55 +299,32 @@ function envOf(): Record<string, string> {
 	};
 }
 
-async function runCli(argv: string[]): Promise<{
-	out: string;
-	exit: number;
-}> {
+async function runCli(argv: string[]): Promise<{ out: string; exit: number }> {
 	// One pipe for both streams, so output keeps the order a terminal shows.
-	const result = await $`${process.execPath} ${CLI} ${argv} 2>&1`.cwd(PROJECT).env(envOf()).nothrow().quiet();
-	return {
-		out: result.text(),
-		exit: result.exitCode,
-	};
+	const result = await $`${process.execPath} ${CLI} ${argv} 2>&1`
+		.cwd(PROJECT)
+		.env(envOf())
+		.nothrow()
+		.quiet();
+	return { out: result.text(), exit: result.exitCode };
 }
 
 function promptLine(shown: string): Line {
 	return [
-		{
-			text: "$ ",
-			fg: null,
-			bold: false,
-			dim: true,
-		},
-		{
-			text: shown,
-			fg: null,
-			bold: true,
-			dim: false,
-		},
+		{ text: "$ ", fg: null, bold: false, dim: true },
+		{ text: shown, fg: null, bold: true, dim: false },
 	];
 }
 
 function clean(): void {
-	for (const entry of [
-		".dun",
-		"dist",
-	]) {
-		rmSync(join(PROJECT, entry), {
-			recursive: true,
-			force: true,
-		});
+	for (const entry of [".dun", "dist"]) {
+		rmSync(join(PROJECT, entry), { recursive: true, force: true });
 	}
 }
 
 async function capture(
 	headline: string,
-	steps: {
-		shown: string;
-		argv: string[];
-		exit: number;
-		before?: () => void;
-	}[],
+	steps: { shown: string; argv: string[]; exit: number; before?: () => void }[],
 ): Promise<Scene> {
 	const lines: Line[] = [];
 	const commands: SceneCommand[] = [];
@@ -380,26 +334,19 @@ async function capture(
 		}
 		step.before?.();
 		lines.push(promptLine(step.shown));
-		commands.push({
-			shown: step.shown,
-			argv: step.argv,
-			exit: step.exit,
-		});
+		commands.push({ shown: step.shown, argv: step.argv, exit: step.exit });
 		if (step.argv.length === 0) {
 			continue;
 		}
 		const result = await runCli(step.argv);
 		if (result.exit !== step.exit) {
-			throw new Error(`"${step.shown}" exited ${result.exit}, expected ${step.exit}:\n${result.out}`);
+			throw new Error(
+				`"${step.shown}" exited ${result.exit}, expected ${step.exit}:\n${result.out}`,
+			);
 		}
 		lines.push(...wrapLines(inPlanOrder(parseAnsi(normalise(result.out))), COLUMNS));
 	}
-	return {
-		headline,
-		columns: COLUMNS,
-		commands,
-		lines,
-	};
+	return { headline, columns: COLUMNS, commands, lines };
 }
 
 /** Run the four scenes. Leaves the example project exactly as it found it. */
@@ -408,52 +355,16 @@ export async function captureScenes(): Promise<Scene[]> {
 	clean();
 	try {
 		// Plain `dun` lists the tasks; the capture passes `ls`, which is the same command.
-		const one = await capture(HEADLINES[0], [
-			{
-				shown: "dun",
-				argv: [
-					"ls",
-				],
-				exit: 0,
-			},
-		]);
+		const one = await capture(HEADLINES[0], [{ shown: "dun", argv: ["ls"], exit: 0 }]);
 
 		const two = await capture(HEADLINES[1], [
-			{
-				shown: "dun build",
-				argv: [
-					"build",
-				],
-				exit: 0,
-			},
-			{
-				shown: "dun build",
-				argv: [
-					"build",
-				],
-				exit: 0,
-			},
+			{ shown: "dun build", argv: ["build"], exit: 0 },
+			{ shown: "dun build", argv: ["build"], exit: 0 },
 		]);
 
 		const three = await capture(HEADLINES[2], [
-			{
-				shown: "dun deploy --env prod",
-				argv: [
-					"deploy",
-					"--env",
-					"prod",
-				],
-				exit: 2,
-			},
-			{
-				shown: "dun deploy --replicas 12",
-				argv: [
-					"deploy",
-					"--replicas",
-					"12",
-				],
-				exit: 2,
-			},
+			{ shown: "dun deploy --env prod", argv: ["deploy", "--env", "prod"], exit: 2 },
+			{ shown: "dun deploy --replicas 12", argv: ["deploy", "--replicas", "12"], exit: 2 },
 		]);
 
 		const four = await capture(HEADLINES[3], [
@@ -463,22 +374,10 @@ export async function captureScenes(): Promise<Scene[]> {
 				exit: 0,
 				before: () => writeFileSync(TSCONFIG, '{ "strict": true }\n'),
 			},
-			{
-				shown: "dun explain build",
-				argv: [
-					"explain",
-					"build",
-				],
-				exit: 0,
-			},
+			{ shown: "dun explain build", argv: ["explain", "build"], exit: 0 },
 		]);
 
-		return [
-			one,
-			two,
-			three,
-			four,
-		];
+		return [one, two, three, four];
 	} finally {
 		writeFileSync(TSCONFIG, original);
 		clean();
@@ -529,10 +428,15 @@ const BAR = 36;
 
 const PAD_Y = 16;
 
-const FONT = "ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', 'DejaVu Sans Mono', monospace";
+const FONT =
+	"ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', 'DejaVu Sans Mono', monospace";
 
 function escapeXml(text: string): string {
-	return text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
+	return text
+		.replaceAll("&", "&amp;")
+		.replaceAll("<", "&lt;")
+		.replaceAll(">", "&gt;")
+		.replaceAll('"', "&quot;");
 }
 
 function number(value: number): string {
@@ -552,20 +456,12 @@ export function renderSvg(scene: Scene, label: string): string {
 		const baseline = BAR + PAD_Y + row * LINE + FONT_SIZE;
 		let column = 0;
 		for (const span of line) {
-			const length = [
-				...span.text,
-			].length;
+			const length = [...span.text].length;
 			const body = span.text.trimStart();
-			const lead =
-				length
-				- [
-					...body,
-				].length;
+			const lead = length - [...body].length;
 			if (body.trim() !== "") {
 				const shown = body.trimEnd();
-				const cells = [
-					...shown,
-				].length;
+				const cells = [...shown].length;
 				const attributes = [
 					`x="${number(PAD_X + (column + lead) * CELL)}"`,
 					`y="${baseline}"`,
@@ -579,7 +475,9 @@ export function renderSvg(scene: Scene, label: string): string {
 				if (span.dim) {
 					attributes.push('opacity="0.6"');
 				}
-				rows.push(`\t\t<text ${attributes.join(" ")} xml:space="preserve">${escapeXml(shown)}</text>`);
+				rows.push(
+					`\t\t<text ${attributes.join(" ")} xml:space="preserve">${escapeXml(shown)}</text>`,
+				);
 			}
 			column += length;
 		}
@@ -607,15 +505,16 @@ export function renderSvg(scene: Scene, label: string): string {
 export function writeMedia(scenes: Scene[]): void {
 	scenes.forEach((scene, index) => {
 		const file = join(MEDIA, "scenes", `${index + 1}.json`);
-		mkdirSync(dirname(file), {
-			recursive: true,
-		});
+		mkdirSync(dirname(file), { recursive: true });
 		writeFileSync(file, `${JSON.stringify(scene, null, "\t")}\n`);
 	});
 	const second = scenes[1] as Scene;
 	writeFileSync(
 		join(MEDIA, "demo.svg"),
-		renderSvg(second, "dun build run twice: four tasks run in parallel, then all four are skipped from the cache"),
+		renderSvg(
+			second,
+			"dun build run twice: four tasks run in parallel, then all four are skipped from the cache",
+		),
 	);
 }
 

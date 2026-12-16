@@ -21,9 +21,7 @@ function edgeLabel(edge: DepEdge): string | undefined {
 
 export async function graphCommand(dot: boolean, flags: GlobalFlags): Promise<number> {
 	const project = await loadProjectFromCwd(flags.filter);
-	const tasks = [
-		...project.tasks.values(),
-	];
+	const tasks = [...project.tasks.values()];
 
 	if (flags.json) {
 		console.log(
@@ -35,20 +33,10 @@ export async function graphCommand(dot: boolean, flags: GlobalFlags): Promise<nu
 							from: edge.task,
 							to: t.name,
 							...(edge.condition !== undefined
-								? {
-										if: typeof edge.condition === "string" ? edge.condition : "<fn>",
-									}
+								? { if: typeof edge.condition === "string" ? edge.condition : "<fn>" }
 								: {}),
-							...(edge.step === true
-								? {
-										step: true,
-									}
-								: {}),
-							...(edge.optional
-								? {
-										optional: true,
-									}
-								: {}),
+							...(edge.step === true ? { step: true } : {}),
+							...(edge.optional ? { optional: true } : {}),
 						})),
 					),
 				},
@@ -65,7 +53,9 @@ export async function graphCommand(dot: boolean, flags: GlobalFlags): Promise<nu
 		lines.push("digraph dun {");
 		lines.push("  rankdir=LR;");
 		for (const task of tasks) {
-			lines.push(`  ${id(task.name)} [label="${task.name}"${task.persistent ? ", shape=box" : ""}];`);
+			lines.push(
+				`  ${id(task.name)} [label="${task.name}"${task.persistent ? ", shape=box" : ""}];`,
+			);
 			for (const edge of task.depEdges) {
 				const label = edgeLabel(edge);
 				const attrs = label !== undefined ? ` [style=dashed, label="${label}"]` : "";
@@ -76,7 +66,9 @@ export async function graphCommand(dot: boolean, flags: GlobalFlags): Promise<nu
 	} else {
 		lines.push("flowchart LR");
 		for (const task of tasks) {
-			const label = task.persistent ? `${id(task.name)}[["${task.name}"]]` : `${id(task.name)}["${task.name}"]`;
+			const label = task.persistent
+				? `${id(task.name)}[["${task.name}"]]`
+				: `${id(task.name)}["${task.name}"]`;
 			if (task.depEdges.length === 0) {
 				lines.push(`  ${label}`);
 			}

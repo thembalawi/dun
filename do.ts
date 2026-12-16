@@ -8,20 +8,9 @@ export default defineTasks({
 		desc: "TypeScript gate (includes compile-time type tests)",
 		readonly: true,
 	},
-	lint: {
-		group: "Verify",
-		desc: "Oxlint and Oxfmt check",
-		readonly: true,
-	},
-	fix: {
-		group: "Verify",
-		desc: "Apply Oxlint fixes and Oxfmt formatting",
-	},
-	test: {
-		group: "Verify",
-		desc: "Full test suite",
-		readonly: true,
-	},
+	lint: { group: "Verify", desc: "Oxlint and Oxfmt check", readonly: true },
+	fix: { group: "Verify", desc: "Apply Oxlint fixes and Oxfmt formatting" },
+	test: { group: "Verify", desc: "Full test suite", readonly: true },
 	coverage: {
 		group: "Verify",
 		desc: "Test suite with coverage report (text + lcov in coverage/)",
@@ -31,11 +20,7 @@ export default defineTasks({
 		group: "Verify",
 		desc: "Everything that must pass before a commit",
 		readonly: true,
-		deps: [
-			"typecheck",
-			"lint",
-			"test",
-		],
+		deps: ["typecheck", "lint", "test"],
 	},
 	build: {
 		group: "Release",
@@ -47,16 +32,12 @@ export default defineTasks({
 			"scripts/build.ts",
 			"scripts/reference.ts",
 		],
-		outputs: [
-			"dist/**",
-		],
+		outputs: ["dist/**"],
 	},
 	pack: {
 		group: "Release",
 		desc: "Build and create the npm tarball",
-		deps: [
-			"build",
-		],
+		deps: ["build"],
 		run: "bun pm pack",
 	},
 });

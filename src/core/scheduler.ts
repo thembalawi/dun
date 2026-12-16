@@ -85,11 +85,7 @@ export async function schedule(opts: ScheduleOptions): Promise<ScheduleOutcome> 
 		// Everything depending (transitively) on a failed task is skipped.
 		for (const dependent of dependentsOf.get(name) ?? []) {
 			if (!results.has(dependent)) {
-				results.set(dependent, {
-					name: dependent,
-					status: "skipped",
-					durationMs: 0,
-				});
+				results.set(dependent, { name: dependent, status: "skipped", durationMs: 0 });
 				failedDownstream(dependent);
 			}
 		}
@@ -113,10 +109,7 @@ export async function schedule(opts: ScheduleOptions): Promise<ScheduleOutcome> 
 					started.result,
 				]);
 				if (winner === "ready") {
-					services.set(name, {
-						result: started.result,
-						stop: started.stop ?? (async () => {}),
-					});
+					services.set(name, { result: started.result, stop: started.stop ?? (async () => {}) });
 					results.set(name, {
 						name,
 						status: "ok",
@@ -193,22 +186,14 @@ export async function schedule(opts: ScheduleOptions): Promise<ScheduleOutcome> 
 	// Tasks never reached (fail-fast) are marked aborted.
 	for (const name of opts.planned) {
 		if (!results.has(name)) {
-			results.set(name, {
-				name,
-				status: "aborted",
-				durationMs: 0,
-			});
+			results.set(name, { name, status: "aborted", durationMs: 0 });
 		}
 	}
 
-	const failed = [
-		...results.values(),
-	].some((r) => r.status === "failed" || r.status === "skipped" || r.status === "aborted");
-	return {
-		results,
-		failed,
-		services,
-	};
+	const failed = [...results.values()].some(
+		(r) => r.status === "failed" || r.status === "skipped" || r.status === "aborted",
+	);
+	return { results, failed, services };
 }
 
 /** True when the plan can never run two tasks at once (pure chain). */

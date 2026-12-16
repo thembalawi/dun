@@ -1,6 +1,7 @@
 /** The default command: a grouped, aligned task list. Also `ls --json`. */
 
 import { relative } from "node:path";
+
 import { SUBCOMMANDS } from "~/cli/parse";
 import { bold, cyan, dim } from "~/core/logger";
 import type { ArgDef, Project, Task } from "~/core/model";
@@ -21,7 +22,11 @@ function notesFor(task: Task): string[] {
 		notes.push("service");
 	}
 	if (task.confirm !== undefined || task.protect.length > 0) {
-		notes.push(task.protect.length > 0 && !task.protect.includes("*") ? `asks in ${task.protect.join("/")}` : "asks");
+		notes.push(
+			task.protect.length > 0 && !task.protect.includes("*")
+				? `asks in ${task.protect.join("/")}`
+				: "asks",
+		);
 	}
 	if (task.readonly) {
 		notes.push("read-only");
@@ -40,9 +45,11 @@ function notesFor(task: Task): string[] {
  * members as one compact line each. `namespace` limits the list to `ns:*`.
  */
 export function renderList(project: Project, namespace?: string): string {
-	const visible = [
-		...project.tasks.values(),
-	].filter((task) => task.kind !== "hook" && (namespace === undefined || task.localName.startsWith(`${namespace}:`)));
+	const visible = [...project.tasks.values()].filter(
+		(task) =>
+			task.kind !== "hook" &&
+			(namespace === undefined || task.localName.startsWith(`${namespace}:`)),
+	);
 	const rootTasks = visible.filter((task) => !task.name.includes("#"));
 	const memberTasks = visible.filter((task) => task.name.includes("#"));
 
@@ -53,9 +60,7 @@ export function renderList(project: Project, namespace?: string): string {
 		if (list) {
 			list.push(task);
 		} else {
-			groups.set(key, [
-				task,
-			]);
+			groups.set(key, [task]);
 		}
 	}
 
@@ -64,7 +69,9 @@ export function renderList(project: Project, namespace?: string): string {
 	const rel = relative(process.cwd(), project.configPath) || project.configPath;
 	const header = namespace !== undefined ? `${namespace} tasks in ${rel}` : `tasks in ${rel}`;
 	lines.push(
-		dim(`${header.replaceAll("\\", "/")}${project.modes.length > 0 ? ` · modes: ${project.modes.join(", ")}` : ""}`),
+		dim(
+			`${header.replaceAll("\\", "/")}${project.modes.length > 0 ? ` · modes: ${project.modes.join(", ")}` : ""}`,
+		),
 	);
 
 	const renderGroup = (title: string | undefined, tasks: Task[]): void => {
@@ -73,9 +80,7 @@ export function renderList(project: Project, namespace?: string): string {
 			lines.push(bold(title));
 		}
 		for (const task of tasks) {
-			const parts = [
-				`  ${cyan(task.name.padEnd(width))}`,
-			];
+			const parts = [`  ${cyan(task.name.padEnd(width))}`];
 			if (task.desc !== undefined) {
 				parts.push(`  ${task.desc}`);
 			}
@@ -109,11 +114,7 @@ export function renderList(project: Project, namespace?: string): string {
 			list.push(task.localName);
 			byPackage.set(pkg, list);
 		}
-		const pkgWidth = Math.max(
-			...[
-				...byPackage.keys(),
-			].map((p) => p.length),
-		);
+		const pkgWidth = Math.max(...[...byPackage.keys()].map((p) => p.length));
 		lines.push("");
 		lines.push(bold("Workspaces"));
 		for (const [pkg, names] of byPackage) {
@@ -124,11 +125,7 @@ export function renderList(project: Project, namespace?: string): string {
 	if (project.hooks.size > 0 && namespace === undefined) {
 		lines.push("");
 		lines.push(
-			dim(
-				`git hooks: ${[
-					...project.hooks.keys(),
-				].join(", ")} — install with "dun hooks install"`,
-			),
+			dim(`git hooks: ${[...project.hooks.keys()].join(", ")} — install with "dun hooks install"`),
 		);
 	}
 
@@ -148,19 +145,10 @@ function flagSchema(def: ArgDef): Record<string, unknown> {
 	const own = def.jsonSchema;
 	const base: Record<string, unknown> =
 		own !== undefined
-			? {
-					...own,
-				}
+			? { ...own }
 			: def.type === "array"
-				? {
-						type: "array",
-						items: {
-							type: "string",
-						},
-					}
-				: {
-						type: def.type,
-					};
+				? { type: "array", items: { type: "string" } }
+				: { type: def.type };
 	if (def.description !== undefined && base.description === undefined) {
 		base.description = def.description;
 	}
@@ -168,14 +156,10 @@ function flagSchema(def: ArgDef): Record<string, unknown> {
 		base.default = def.default;
 	}
 	if (own === undefined && def.choices !== undefined) {
-		base.enum = [
-			...def.choices,
-		];
+		base.enum = [...def.choices];
 	}
 	if (def.suggest !== undefined && base.examples === undefined) {
-		base.examples = [
-			...def.suggest,
-		];
+		base.examples = [...def.suggest];
 	}
 	return base;
 }
@@ -190,17 +174,8 @@ export function flagsSchema(task: Task): Record<string, unknown> {
 	const required = entries.filter(([, def]) => def.required).map(([flag]) => flag);
 	return {
 		type: "object",
-		properties: Object.fromEntries(
-			entries.map(([flag, def]) => [
-				flag,
-				flagSchema(def),
-			]),
-		),
-		...(required.length > 0
-			? {
-					required,
-				}
-			: {}),
+		properties: Object.fromEntries(entries.map(([flag, def]) => [flag, flagSchema(def)])),
+		...(required.length > 0 ? { required } : {}),
 		additionalProperties: false,
 	};
 }
@@ -209,12 +184,8 @@ export function listJson(project: Project): unknown {
 	return {
 		configPath: project.configPath.replaceAll("\\", "/"),
 		modes: project.modes,
-		hooks: [
-			...project.hooks.keys(),
-		],
-		tasks: [
-			...project.tasks.values(),
-		]
+		hooks: [...project.hooks.keys()],
+		tasks: [...project.tasks.values()]
 			.filter((task) => task.kind !== "hook")
 			.map((task) => ({
 				name: task.name,

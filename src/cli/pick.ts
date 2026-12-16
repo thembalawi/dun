@@ -51,11 +51,7 @@ export function scoreItem(item: PickItem, query: string): number {
 
 export function filterItems(items: readonly PickItem[], query: string): PickItem[] {
 	return items
-		.map((item, index) => ({
-			item,
-			index,
-			score: scoreItem(item, query),
-		}))
+		.map((item, index) => ({ item, index, score: scoreItem(item, query) }))
 		.filter((entry) => entry.score >= 0)
 		.sort((a, b) => b.score - a.score || a.index - b.index)
 		.map((entry) => entry.item);
@@ -181,42 +177,19 @@ export async function pickCommand(flags: GlobalFlags): Promise<number> {
 	}
 	const { loadProjectFromCwd } = await import("~/cli/load");
 	const project = await loadProjectFromCwd(flags.filter);
-	const tasks = [
-		...project.tasks.values(),
-	].filter((task) => task.kind !== "hook");
+	const tasks = [...project.tasks.values()].filter((task) => task.kind !== "hook");
 	const items: PickItem[] = tasks
 		.sort((a, b) => Number(a.name.includes("#")) - Number(b.name.includes("#")))
-		.map((task) => ({
-			name: task.name,
-			desc: task.desc ?? "",
-		}));
+		.map((task) => ({ name: task.name, desc: task.desc ?? "" }));
 	const picked = await choose(items);
 	if (picked === undefined) {
 		return EXIT.ok;
 	}
 	const task = project.tasks.get(picked) as Task;
 	const taskArgv = askForArgs(task);
-	stderrLine(
-		dim(
-			`$ dun ${[
-				picked,
-				...taskArgv,
-			].join(" ")}`,
-		),
-	);
+	stderrLine(dim(`$ dun ${[picked, ...taskArgv].join(" ")}`));
 	const { runCommand } = await import("~/cli/run");
-	return await runCommand(
-		{
-			kind: "run",
-			tasks: [
-				picked,
-			],
-			taskArgv,
-			rest: [],
-		},
-		flags,
-		{
-			via: "pick",
-		},
-	);
+	return await runCommand({ kind: "run", tasks: [picked], taskArgv, rest: [] }, flags, {
+		via: "pick",
+	});
 }

@@ -4,14 +4,12 @@ import { afterAll, describe, expect, test } from "bun:test";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+
 import { readScripts } from "~/cli/load";
 
 const scratch = mkdtempSync(join(tmpdir(), "dun-helpers-"));
 afterAll(() => {
-	rmSync(scratch, {
-		recursive: true,
-		force: true,
-	});
+	rmSync(scratch, { recursive: true, force: true });
 });
 
 describe("package.json scripts", () => {

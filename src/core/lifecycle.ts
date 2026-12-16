@@ -16,7 +16,9 @@
 
 import { readFileSync } from "node:fs";
 import { uptime } from "node:os";
+
 import type { Subprocess } from "bun";
+
 import { debugLog } from "~/core/logger";
 
 export const GRACE_MS = 5000;
@@ -58,11 +60,7 @@ export class Lifecycle {
 	}
 
 	track(name: string, proc: Subprocess, traits: ChildTraits): void {
-		const child: ManagedChild = {
-			name,
-			proc,
-			traits,
-		};
+		const child: ManagedChild = { name, proc, traits };
 		this.#children.add(child);
 		this.#traits.set(proc, traits);
 		void proc.exited.finally(() => this.#children.delete(child));
@@ -70,14 +68,7 @@ export class Lifecycle {
 
 	/** Stop one child cooperatively; escalate to a tree kill after grace. */
 	async stop(proc: Subprocess, graceMs = GRACE_MS): Promise<void> {
-		await stopChild(
-			proc,
-			this.#traits.get(proc) ?? {
-				ipc: false,
-				group: false,
-			},
-			graceMs,
-		);
+		await stopChild(proc, this.#traits.get(proc) ?? { ipc: false, group: false }, graceMs);
 	}
 
 	/** Graceful stop of every tracked child (used on Ctrl-C / fail-fast). */
@@ -85,9 +76,7 @@ export class Lifecycle {
 		this.#shuttingDown = true;
 		this.#aborter.abort();
 		await Promise.all(
-			[
-				...this.#children,
-			].map((child) => stopChild(child.proc, child.traits, graceMs)),
+			[...this.#children].map((child) => stopChild(child.proc, child.traits, graceMs)),
 		);
 	}
 
@@ -131,10 +120,7 @@ async function exitedWithin(proc: Subprocess, ms: number): Promise<boolean> {
 	const timeout = new Promise<false>((resolve) => {
 		timer = setTimeout(() => resolve(false), ms);
 	});
-	const winner = await Promise.race([
-		proc.exited.then(() => true as const),
-		timeout,
-	]);
+	const winner = await Promise.race([proc.exited.then(() => true as const), timeout]);
 	clearTimeout(timer);
 	return winner;
 }
@@ -143,9 +129,7 @@ async function exitedWithin(proc: Subprocess, ms: number): Promise<boolean> {
 function askToStop(proc: Subprocess, traits: ChildTraits): boolean {
 	if (traits.ipc) {
 		try {
-			proc.send({
-				type: "abort",
-			});
+			proc.send({ type: "abort" });
 			return true;
 		} catch {
 			// IPC gone — fall through to a signal.
@@ -161,7 +145,11 @@ function askToStop(proc: Subprocess, traits: ChildTraits): boolean {
 	return true;
 }
 
-export async function stopChild(proc: Subprocess, traits: ChildTraits, graceMs = GRACE_MS): Promise<void> {
+export async function stopChild(
+	proc: Subprocess,
+	traits: ChildTraits,
+	graceMs = GRACE_MS,
+): Promise<void> {
 	if (!running(proc)) {
 		sweepGroup(proc, traits.group);
 		return;
@@ -201,19 +189,10 @@ export async function killTree(proc: Subprocess, group = true): Promise<void> {
 }
 
 async function taskkill(pid: number): Promise<void> {
-	const killer = Bun.spawn(
-		[
-			"taskkill",
-			"/T",
-			"/F",
-			"/PID",
-			String(pid),
-		],
-		{
-			stdout: "ignore",
-			stderr: "ignore",
-		},
-	);
+	const killer = Bun.spawn(["taskkill", "/T", "/F", "/PID", String(pid)], {
+		stdout: "ignore",
+		stderr: "ignore",
+	});
 	await killer.exited;
 }
 
@@ -277,19 +256,10 @@ export function commandLineOf(pid: number): string | undefined {
 		}
 	}
 	try {
-		const ps = Bun.spawnSync(
-			[
-				"ps",
-				"-o",
-				"command=",
-				"-p",
-				String(pid),
-			],
-			{
-				stdout: "pipe",
-				stderr: "ignore",
-			},
-		);
+		const ps = Bun.spawnSync(["ps", "-o", "command=", "-p", String(pid)], {
+			stdout: "pipe",
+			stderr: "ignore",
+		});
 		const text = ps.stdout.toString().trim();
 		return ps.exitCode === 0 && text !== "" ? text : undefined;
 	} catch {
@@ -321,14 +291,9 @@ export function recordLive(
 	if (line === undefined) {
 		return false;
 	}
-	return [
-		...(state.entry !== undefined
-			? [
-					state.entry,
-				]
-			: []),
-		...state.argv,
-	].every((word) => line.includes(word));
+	return [...(state.entry !== undefined ? [state.entry] : []), ...state.argv].every((word) =>
+		line.includes(word),
+	);
 }
 
 /** POSIX children of the piped profile get their own process group so kill(-pid) reaches the tree. */

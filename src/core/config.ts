@@ -3,11 +3,20 @@
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, isAbsolute, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
+
 import { isStandardSchema, normalizeArgs } from "~/core/argspec";
 import { DunError } from "~/core/errors";
 import type { DepEdge, HookSpec, Task } from "~/core/model";
 import { workspacePatternsOf } from "~/core/workspaces";
-import type { DefineOptions, GitHook, Namespace, ReadyProbe, Requires, RetrySpec, TaskCtx } from "~/types";
+import type {
+	DefineOptions,
+	GitHook,
+	Namespace,
+	ReadyProbe,
+	Requires,
+	RetrySpec,
+	TaskCtx,
+} from "~/types";
 
 const TASKFILE_KEY = Symbol.for("dun.taskfile.v1");
 
@@ -47,16 +56,20 @@ export function isGitHook(name: string): name is GitHook {
 
 /** Whether a do.ts default export came from `defineTasks`. */
 export function isTasks(value: unknown): value is Record<string, object> {
-	return typeof value === "object" && value !== null && (value as Record<PropertyKey, unknown>)[TASKS_BRAND] === 1;
+	return (
+		typeof value === "object" &&
+		value !== null &&
+		(value as Record<PropertyKey, unknown>)[TASKS_BRAND] === 1
+	);
 }
 
 /** Whether a task map entry is an `ns({ ... })` group. */
 export function isNamespace(value: unknown): value is Namespace<Record<string, unknown>> {
 	return (
-		typeof value === "object"
-		&& value !== null
-		&& "~ns" in value
-		&& typeof (value as Record<string, unknown>)["~ns"] === "object"
+		typeof value === "object" &&
+		value !== null &&
+		"~ns" in value &&
+		typeof (value as Record<string, unknown>)["~ns"] === "object"
 	);
 }
 
@@ -170,12 +183,17 @@ function toModes(value: unknown, task: string): readonly string[] {
 	if (value === undefined) {
 		return [];
 	}
-	if (Array.isArray(value) && value.length > 0 && value.every((v) => typeof v === "string" && v !== "")) {
-		return [
-			...new Set(value as string[]),
-		];
+	if (
+		Array.isArray(value) &&
+		value.length > 0 &&
+		value.every((v) => typeof v === "string" && v !== "")
+	) {
+		return [...new Set(value as string[])];
 	}
-	throw new DunError("config-invalid", `Task "${task}": "modes" must be a non-empty list of mode names.`);
+	throw new DunError(
+		"config-invalid",
+		`Task "${task}": "modes" must be a non-empty list of mode names.`,
+	);
 }
 
 const ENV_NAME = /^[A-Za-z_][A-Za-z0-9_]*$/;
@@ -211,19 +229,15 @@ function toDepEdges(value: unknown, task: string): DepEdge[] {
 	const edges: DepEdge[] = [];
 	for (const entry of value) {
 		if (typeof entry === "string") {
-			edges.push({
-				task: entry,
-				optional: false,
-				condition: undefined,
-			});
+			edges.push({ task: entry, optional: false, condition: undefined });
 			continue;
 		}
-		if (typeof entry === "object" && entry !== null && typeof (entry as DepEdge).task === "string") {
-			const ref = entry as {
-				task: string;
-				if?: unknown;
-				optional?: unknown;
-			};
+		if (
+			typeof entry === "object" &&
+			entry !== null &&
+			typeof (entry as DepEdge).task === "string"
+		) {
+			const ref = entry as { task: string; if?: unknown; optional?: unknown };
 			const cond = ref.if;
 			if (cond !== undefined && typeof cond !== "string" && typeof cond !== "function") {
 				throw new DunError(
@@ -251,32 +265,45 @@ function toReady(value: unknown, task: string): ReadyProbe | undefined {
 		return undefined;
 	}
 	if (typeof value !== "object" || value === null) {
-		throw new DunError("config-invalid", `Task "${task}": "ready" must be { log | url | port, host?, timeoutMs? }.`);
+		throw new DunError(
+			"config-invalid",
+			`Task "${task}": "ready" must be { log | url | port, host?, timeoutMs? }.`,
+		);
 	}
 	const probe = value as ReadyProbe;
-	const kinds = [
-		probe.log !== undefined,
-		probe.url !== undefined,
-		probe.port !== undefined,
-	].filter(Boolean).length;
+	const kinds = [probe.log !== undefined, probe.url !== undefined, probe.port !== undefined].filter(
+		Boolean,
+	).length;
 	if (kinds !== 1) {
-		throw new DunError("config-invalid", `Task "${task}": "ready" must set exactly one of "log", "url", "port".`);
+		throw new DunError(
+			"config-invalid",
+			`Task "${task}": "ready" must set exactly one of "log", "url", "port".`,
+		);
 	}
 	if (probe.log !== undefined && (typeof probe.log !== "string" || probe.log === "")) {
 		throw new DunError("config-invalid", `Task "${task}": "ready.log" must be a non-empty string.`);
 	}
 	if (probe.url !== undefined && !isHttpUrl(probe.url)) {
-		throw new DunError("config-invalid", `Task "${task}": "ready.url" must be a valid http(s) URL.`);
+		throw new DunError(
+			"config-invalid",
+			`Task "${task}": "ready.url" must be a valid http(s) URL.`,
+		);
 	}
 	if (probe.port !== undefined && !isPort(probe.port)) {
-		throw new DunError("config-invalid", `Task "${task}": "ready.port" must be an integer between 1 and 65535.`);
+		throw new DunError(
+			"config-invalid",
+			`Task "${task}": "ready.port" must be an integer between 1 and 65535.`,
+		);
 	}
 	if (probe.host !== undefined && probe.port === undefined) {
-		throw new DunError("config-invalid", `Task "${task}": "ready.host" is only valid with "ready.port".`);
+		throw new DunError(
+			"config-invalid",
+			`Task "${task}": "ready.host" is only valid with "ready.port".`,
+		);
 	}
 	if (
-		probe.timeoutMs !== undefined
-		&& (!Number.isFinite(probe.timeoutMs) || probe.timeoutMs <= 0 || probe.timeoutMs > MAX_TIMER_MS)
+		probe.timeoutMs !== undefined &&
+		(!Number.isFinite(probe.timeoutMs) || probe.timeoutMs <= 0 || probe.timeoutMs > MAX_TIMER_MS)
 	) {
 		throw new DunError(
 			"config-invalid",
@@ -308,9 +335,7 @@ function toRetry(value: unknown, task: string): Required<RetrySpec> | undefined 
 	}
 	const spec: RetrySpec | undefined =
 		typeof value === "number"
-			? {
-					attempts: value,
-				}
+			? { attempts: value }
 			: typeof value === "object" && value !== null
 				? (value as RetrySpec)
 				: undefined;
@@ -321,11 +346,14 @@ function toRetry(value: unknown, task: string): Required<RetrySpec> | undefined 
 		);
 	}
 	if (!Number.isInteger(spec.attempts) || spec.attempts < 1) {
-		throw new DunError("config-invalid", `Task "${task}": "retry.attempts" must be an integer >= 1.`);
+		throw new DunError(
+			"config-invalid",
+			`Task "${task}": "retry.attempts" must be an integer >= 1.`,
+		);
 	}
 	if (
-		spec.delayMs !== undefined
-		&& (!Number.isFinite(spec.delayMs) || spec.delayMs < 0 || spec.delayMs > MAX_TIMER_MS)
+		spec.delayMs !== undefined &&
+		(!Number.isFinite(spec.delayMs) || spec.delayMs < 0 || spec.delayMs > MAX_TIMER_MS)
 	) {
 		throw new DunError(
 			"config-invalid",
@@ -333,13 +361,12 @@ function toRetry(value: unknown, task: string): Required<RetrySpec> | undefined 
 		);
 	}
 	if (spec.backoff !== undefined && spec.backoff !== "fixed" && spec.backoff !== "exponential") {
-		throw new DunError("config-invalid", `Task "${task}": "retry.backoff" must be "fixed" or "exponential".`);
+		throw new DunError(
+			"config-invalid",
+			`Task "${task}": "retry.backoff" must be "fixed" or "exponential".`,
+		);
 	}
-	return {
-		attempts: spec.attempts,
-		delayMs: spec.delayMs ?? 0,
-		backoff: spec.backoff ?? "fixed",
-	};
+	return { attempts: spec.attempts, delayMs: spec.delayMs ?? 0, backoff: spec.backoff ?? "fixed" };
 }
 
 function toTimeout(value: unknown, task: string): number | undefined {
@@ -357,13 +384,14 @@ function toTimeout(value: unknown, task: string): number | undefined {
 
 function toCommand(value: unknown, task: string): readonly string[] | undefined {
 	if (typeof value === "string") {
-		return [
-			value,
-		];
+		return [value];
 	}
 	if (Array.isArray(value)) {
 		if (value.length === 0 || !value.every((v) => typeof v === "string" && v.trim() !== "")) {
-			throw new DunError("config-invalid", `Task "${task}": a command list must be non-empty strings.`);
+			throw new DunError(
+				"config-invalid",
+				`Task "${task}": a command list must be non-empty strings.`,
+			);
 		}
 		return value as string[];
 	}
@@ -375,19 +403,18 @@ function toProtect(value: unknown, task: string): readonly string[] {
 		return [];
 	}
 	if (value === true) {
-		return [
-			"*",
-		];
+		return ["*"];
 	}
 	if (typeof value === "string") {
-		return [
-			value,
-		];
+		return [value];
 	}
 	if (Array.isArray(value) && value.every((v) => typeof v === "string")) {
 		return value;
 	}
-	throw new DunError("config-invalid", `Task "${task}": "protect" must be true, a mode, or a list of modes.`);
+	throw new DunError(
+		"config-invalid",
+		`Task "${task}": "protect" must be true, a mode, or a list of modes.`,
+	);
 }
 
 function toRequires(value: unknown, task: string): Requires | undefined {
@@ -401,18 +428,20 @@ function toRequires(value: unknown, task: string): Requires | undefined {
 		);
 	}
 	const req = value as Requires;
-	for (const field of [
-		"bin",
-		"env",
-		"file",
-	] as const) {
+	for (const field of ["bin", "env", "file"] as const) {
 		toStringArray(req[field], task, `requires.${field}`);
 	}
 	if (req.url !== undefined && !isHttpUrl(req.url)) {
-		throw new DunError("config-invalid", `Task "${task}": "requires.url" must be a valid http(s) URL.`);
+		throw new DunError(
+			"config-invalid",
+			`Task "${task}": "requires.url" must be a valid http(s) URL.`,
+		);
 	}
 	if (req.port !== undefined && !isPort(req.port)) {
-		throw new DunError("config-invalid", `Task "${task}": "requires.port" must be an integer between 1 and 65535.`);
+		throw new DunError(
+			"config-invalid",
+			`Task "${task}": "requires.port" must be an integer between 1 and 65535.`,
+		);
 	}
 	return req;
 }
@@ -448,7 +477,12 @@ export function normalizeEntry(name: string, raw: unknown, ctx: FileTaskContext)
 	}
 	const task: Task = {
 		name,
-		desc: typeof entry.desc === "string" ? entry.desc : command !== undefined ? command.join(" && ") : undefined,
+		desc:
+			typeof entry.desc === "string"
+				? entry.desc
+				: command !== undefined
+					? command.join(" && ")
+					: undefined,
 		help: entry.help,
 		group: typeof entry.group === "string" ? entry.group : undefined,
 		kind: ctx.kind,
@@ -476,7 +510,9 @@ export function normalizeEntry(name: string, raw: unknown, ctx: FileTaskContext)
 				: undefined,
 		command: runCommand,
 		script: undefined,
-		envFiles: toStringArray(entry.envFiles, name, "envFiles").map((file) => resolve(ctx.baseDir, file)),
+		envFiles: toStringArray(entry.envFiles, name, "envFiles").map((file) =>
+			resolve(ctx.baseDir, file),
+		),
 		protect: toProtect(entry.protect, name),
 		confirm: typeof entry.confirm === "string" ? entry.confirm : undefined,
 		requires: toRequires(entry.requires, name),
@@ -486,7 +522,10 @@ export function normalizeEntry(name: string, raw: unknown, ctx: FileTaskContext)
 		localName: name,
 	};
 	if (entry.run !== undefined && typeof entry.run !== "function" && runCommand === undefined) {
-		throw new DunError("config-invalid", `Task "${name}": "run" must be a function, a command, or a list of commands.`);
+		throw new DunError(
+			"config-invalid",
+			`Task "${name}": "run" must be a function, a command, or a list of commands.`,
+		);
 	}
 	if (entry.env !== undefined && task.env === undefined && task.envKeys === undefined) {
 		throw new DunError(
@@ -523,21 +562,36 @@ function validateTask(task: Task): void {
 	for (const [i, flag] of task.positional.entries()) {
 		const def = task.args[flag];
 		if (def === undefined) {
-			throw new DunError("config-invalid", `Task "${task.name}": positional "${flag}" is not one of its args.`);
+			throw new DunError(
+				"config-invalid",
+				`Task "${task.name}": positional "${flag}" is not one of its args.`,
+			);
 		}
 		if (def.type === "boolean") {
-			throw new DunError("config-invalid", `Task "${task.name}": positional "${flag}" cannot be a boolean flag.`);
+			throw new DunError(
+				"config-invalid",
+				`Task "${task.name}": positional "${flag}" cannot be a boolean flag.`,
+			);
 		}
 		if (def.type === "array" && i !== task.positional.length - 1) {
-			throw new DunError("config-invalid", `Task "${task.name}": only the last positional may take several values.`);
+			throw new DunError(
+				"config-invalid",
+				`Task "${task.name}": only the last positional may take several values.`,
+			);
 		}
 	}
 	if (task.persistent && task.outputs.length > 0) {
 		// A service never "completes", so outputs can never be fingerprinted.
-		throw new DunError("config-invalid", `Task "${task.name}" is persistent and cannot declare "outputs".`);
+		throw new DunError(
+			"config-invalid",
+			`Task "${task.name}" is persistent and cannot declare "outputs".`,
+		);
 	}
 	if (task.ready !== undefined && !task.persistent) {
-		throw new DunError("config-invalid", `Task "${task.name}": "ready" requires "persistent: true".`);
+		throw new DunError(
+			"config-invalid",
+			`Task "${task.name}": "ready" requires "persistent: true".`,
+		);
 	}
 	if (task.retry !== undefined && task.persistent) {
 		throw new DunError(
@@ -546,10 +600,16 @@ function validateTask(task: Task): void {
 		);
 	}
 	if (task.timeoutMs !== undefined && task.persistent) {
-		throw new DunError("config-invalid", `Task "${task.name}" is persistent and cannot declare "timeoutMs".`);
+		throw new DunError(
+			"config-invalid",
+			`Task "${task.name}" is persistent and cannot declare "timeoutMs".`,
+		);
 	}
 	if (task.steps.length > 0 && task.persistent) {
-		throw new DunError("config-invalid", `Task "${task.name}" is persistent and cannot declare "steps".`);
+		throw new DunError(
+			"config-invalid",
+			`Task "${task.name}" is persistent and cannot declare "steps".`,
+		);
 	}
 }
 
@@ -593,22 +653,24 @@ export async function loadConfigFile(configPath: string): Promise<LoadedFile> {
 	}
 	const exported = mod.default;
 	if (!isTasks(exported)) {
-		throw new DunError("config-invalid", `${absPath} must default-export defineTasks({ ... }) from "@mbalawi/dun".`);
+		throw new DunError(
+			"config-invalid",
+			`${absPath} must default-export defineTasks({ ... }) from "@mbalawi/dun".`,
+		);
 	}
 
 	const dir = dirname(absPath);
-	const fileCtx: FileTaskContext = {
-		configPath: absPath,
-		baseDir: dir,
-		kind: "task",
-	};
+	const fileCtx: FileTaskContext = { configPath: absPath, baseDir: dir, kind: "task" };
 	const tasks = new Map<string, Task>();
 	const prefixes = new Map<string, string>();
 	for (const [name, raw] of Object.entries(exported as Record<string, unknown>)) {
 		if (isNamespace(raw)) {
 			for (const [local, inner] of Object.entries(raw["~ns"])) {
 				if (isNamespace(inner)) {
-					throw new DunError("config-invalid", `Namespace "${name}": namespaces cannot be nested ("${local}").`);
+					throw new DunError(
+						"config-invalid",
+						`Namespace "${name}": namespaces cannot be nested ("${local}").`,
+					);
 				}
 				const full = `${name}:${local}`;
 				const task = normalizeEntry(full, inner, fileCtx);
@@ -635,10 +697,7 @@ export async function loadConfigFile(configPath: string): Promise<LoadedFile> {
 			);
 		}
 		const name = `hooks:${hook}`;
-		const task = normalizeEntry(name, raw, {
-			...fileCtx,
-			kind: "hook",
-		});
+		const task = normalizeEntry(name, raw, { ...fileCtx, kind: "hook" });
 		task.desc ??= `git ${hook} hook`;
 		tasks.set(name, task);
 		hooks.set(hook, {
@@ -663,20 +722,17 @@ export async function loadConfigFile(configPath: string): Promise<LoadedFile> {
 		task.finally = task.finally.map((step) => inNamespace(step, prefix, names));
 	}
 
-	return {
-		configPath: absPath,
-		dir,
-		tasks,
-		options,
-		hooks,
-	};
+	return { configPath: absPath, dir, tasks, options, hooks };
 }
 
 /**
  * A task's `modes` must be modes the file declares. A file that declares no
  * modes (a workspace member) is not checked here.
  */
-function checkTaskModes(tasks: ReadonlyMap<string, Task>, declared: readonly string[] | undefined): void {
+function checkTaskModes(
+	tasks: ReadonlyMap<string, Task>,
+	declared: readonly string[] | undefined,
+): void {
 	if (!Array.isArray(declared)) {
 		return;
 	}
@@ -700,11 +756,6 @@ export function withStepEdges(task: Task): void {
 		condition: undefined,
 		step: true,
 	}));
-	task.depEdges = [
-		...declared,
-		...stepEdges,
-	];
-	task.deps = [
-		...new Set(task.depEdges.map((edge) => edge.task)),
-	];
+	task.depEdges = [...declared, ...stepEdges];
+	task.deps = [...new Set(task.depEdges.map((edge) => edge.task))];
 }

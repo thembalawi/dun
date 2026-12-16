@@ -11,18 +11,12 @@
  */
 
 import { rmSync } from "node:fs";
+
 import { $ } from "bun";
 
 interface PackageJson {
 	bin: Record<string, string>;
-	exports: Record<
-		string,
-		| string
-		| {
-				types: string;
-				default: string;
-		  }
-	>;
+	exports: Record<string, string | { types: string; default: string }>;
 }
 
 /** `./dist/x.js` → `src/x.ts`. */
@@ -40,18 +34,10 @@ const bins = Object.values(pkg.bin).map((path) => sourceOf(`./${path}`));
 const codeExports = Object.values(pkg.exports).filter((entry) => typeof entry !== "string");
 const entries = codeExports.map((entry) => sourceOf(entry.default));
 
-rmSync("dist", {
-	recursive: true,
-	force: true,
-});
+rmSync("dist", { recursive: true, force: true });
 
 const result = await Bun.build({
-	entrypoints: [
-		...new Set([
-			...bins,
-			...entries,
-		]),
-	],
+	entrypoints: [...new Set([...bins, ...entries])],
 	outdir: "dist",
 	target: "bun",
 	splitting: true,
@@ -87,16 +73,11 @@ await Bun.write(
 try {
 	await $`bunx --bun tsc -p ${tsconfig}`;
 } finally {
-	rmSync(tsconfig, {
-		force: true,
-	});
+	rmSync(tsconfig, { force: true });
 }
 
 for (const entry of codeExports) {
-	for (const file of [
-		entry.default,
-		entry.types,
-	]) {
+	for (const file of [entry.default, entry.types]) {
 		if (!(await Bun.file(file).exists())) {
 			console.error(`build: ${file} (package.json exports) was not produced`);
 			process.exit(1);

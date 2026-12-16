@@ -17,19 +17,11 @@ import { markSeen, readUsageLog } from "~/core/usage";
 import type { UsageReport } from "~/core/usage-report";
 import { analyzeUsage } from "~/core/usage-report";
 
-type UsageCommand = Extract<
-	Command,
-	{
-		kind: "usage";
-	}
->;
+type UsageCommand = Extract<Command, { kind: "usage" }>;
 
 export function buildUsageReport(
 	project: Project,
-	options: {
-		since?: number;
-		now?: number;
-	} = {},
+	options: { since?: number; now?: number } = {},
 ): UsageReport {
 	markSeen(project);
 	const log = readUsageLog(project.rootDir);
@@ -38,11 +30,7 @@ export function buildUsageReport(
 		starts: log.starts,
 		ends: log.ends,
 		seen: log.seen,
-		...(options.since !== undefined
-			? {
-					since: options.since,
-				}
-			: {}),
+		...(options.since !== undefined ? { since: options.since } : {}),
 		now: options.now ?? Date.now(),
 	});
 }
@@ -67,22 +55,20 @@ export async function usageCommand(command: UsageCommand, flags: GlobalFlags): P
 	const project = await loadProjectFromCwd(flags.filter);
 	const since = command.since !== undefined ? parseSince(command.since) : undefined;
 	const target = command.task.length > 0 ? targetTask(project, command.task) : undefined;
-	const report = buildUsageReport(
-		project,
-		since !== undefined
-			? {
-					since,
-				}
-			: {},
-	);
+	const report = buildUsageReport(project, since !== undefined ? { since } : {});
 	const task = target === undefined ? undefined : report.tasks.find((t) => t.name === target.name);
 	if (target !== undefined && task === undefined) {
-		throw new DunError("usage", `"${target.name}" is a git hook's task — dun usage counts hooks in the report.`);
+		throw new DunError(
+			"usage",
+			`"${target.name}" is a git hook's task — dun usage counts hooks in the report.`,
+		);
 	}
 	if (flags.json) {
 		console.log(JSON.stringify(task ?? report, null, 2));
 		return EXIT.ok;
 	}
-	console.log(task === undefined ? renderUsage(report, command.all) : renderTaskUsage(report, task));
+	console.log(
+		task === undefined ? renderUsage(report, command.all) : renderTaskUsage(report, task),
+	);
 	return EXIT.ok;
 }

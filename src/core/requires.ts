@@ -6,6 +6,7 @@
 
 import { existsSync } from "node:fs";
 import { resolve } from "node:path";
+
 import { withBinPath } from "~/core/exec";
 import type { Requires } from "~/types";
 
@@ -21,9 +22,7 @@ async function urlOk(url: string): Promise<boolean> {
 	const aborter = new AbortController();
 	const timer = setTimeout(() => aborter.abort(), NET_TIMEOUT_MS);
 	try {
-		const res = await fetch(url, {
-			signal: aborter.signal,
-		});
+		const res = await fetch(url, { signal: aborter.signal });
 		return res.ok;
 	} catch {
 		return false;
@@ -72,43 +71,32 @@ export async function checkRequires(
 	const pathKey = Object.keys(pathEnv).find((k) => k.toUpperCase() === "PATH") ?? "PATH";
 	for (const bin of req.bin ?? []) {
 		results.push({
-			ok:
-				Bun.which(bin, {
-					PATH: pathEnv[pathKey] ?? "",
-				}) !== null,
+			ok: Bun.which(bin, { PATH: pathEnv[pathKey] ?? "" }) !== null,
 			label: `bin ${bin}`,
 		});
 	}
 	for (const name of req.env ?? []) {
-		results.push({
-			ok: (env[name] ?? "") !== "",
-			label: `env ${name}`,
-		});
+		results.push({ ok: (env[name] ?? "") !== "", label: `env ${name}` });
 	}
 	for (const file of req.file ?? []) {
-		results.push({
-			ok: existsSync(resolve(cwd, file)),
-			label: `file ${file}`,
-		});
+		results.push({ ok: existsSync(resolve(cwd, file)), label: `file ${file}` });
 	}
 	if (req.url !== undefined) {
-		results.push({
-			ok: await urlOk(req.url),
-			label: `url ${req.url}`,
-		});
+		results.push({ ok: await urlOk(req.url), label: `url ${req.url}` });
 	}
 	if (req.port !== undefined) {
 		const host = req.host ?? "127.0.0.1";
-		results.push({
-			ok: await portOk(host, req.port),
-			label: `port ${host}:${req.port}`,
-		});
+		results.push({ ok: await portOk(host, req.port), label: `port ${host}:${req.port}` });
 	}
 	return results;
 }
 
 /** One-line failure for a task's unmet requirements, or undefined when all pass. */
-export function requiresFailure(taskName: string, req: Requires, results: readonly CheckResult[]): string | undefined {
+export function requiresFailure(
+	taskName: string,
+	req: Requires,
+	results: readonly CheckResult[],
+): string | undefined {
 	const failed = results.filter((r) => !r.ok).map((r) => r.label);
 	if (failed.length === 0) {
 		return undefined;

@@ -15,6 +15,7 @@
 
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
+
 import type { Command, GlobalFlags } from "~/cli/parse";
 import type { SharedRunState } from "~/cli/plan";
 import { planFinally, preparePlan } from "~/cli/plan";
@@ -36,7 +37,13 @@ import { createMasker, githubMaskCommands, maskingEnabled } from "~/core/mask";
 import { type ArgValues, predecessors, type Task } from "~/core/model";
 import { type FailedOutput, OutputMultiplexer } from "~/core/output";
 import type { RunReport } from "~/core/report";
-import { buildReport, formatResumeHint, formatSummary, resumeCommand, toChromeTrace } from "~/core/report";
+import {
+	buildReport,
+	formatResumeHint,
+	formatSummary,
+	resumeCommand,
+	toChromeTrace,
+} from "~/core/report";
 import { checkRequires, requiresFailure } from "~/core/requires";
 import { retryDelayMs, sleepAbortable } from "~/core/retry";
 import type { StartedTask, TaskResult } from "~/core/scheduler";
@@ -45,12 +52,7 @@ import { recordRun, type UsageVia } from "~/core/usage";
 
 export type { SharedRunState } from "~/cli/plan";
 
-type RunLikeCommand = Extract<
-	Command,
-	{
-		kind: "run" | "ci" | "bg-start";
-	}
->;
+type RunLikeCommand = Extract<Command, { kind: "run" | "ci" | "bg-start" }>;
 
 /**
  * The ready-marker path from `dun bg start`, taken out of the environment
@@ -96,7 +98,10 @@ export async function runCommand(
 	// A dun run started by one of this run's tasks records itself as nested.
 	process.env.DUN_NESTED = "1";
 	if (flags.watch && flags.json) {
-		throw new DunError("usage", "--watch cannot be combined with --json (watch is a streaming mode).");
+		throw new DunError(
+			"usage",
+			"--watch cannot be combined with --json (watch is a streaming mode).",
+		);
 	}
 	if (flags.watch && flags.profile !== false) {
 		throw new DunError("usage", "--watch cannot be combined with --profile.");
@@ -113,22 +118,14 @@ export async function runCommand(
 			flags.logOrder = "grouped";
 		}
 		if (!command.all && flags.affected === false) {
-			flags.affected = {
-				base: command.base,
-			};
+			flags.affected = { base: command.base };
 		}
 	}
 
 	const result = await preparePlan(
-		{
-			words: command.tasks,
-			taskArgv: command.taskArgv,
-			rest: command.rest,
-		},
+		{ words: command.tasks, taskArgv: command.taskArgv, rest: command.rest },
 		flags,
-		{
-			dropPersistent: command.kind === "ci",
-		},
+		{ dropPersistent: command.kind === "ci" },
 	);
 	if (result.kind === "help") {
 		console.log(result.text);
@@ -141,7 +138,9 @@ export async function runCommand(
 	}
 	if (result.kind === "nothing") {
 		if (command.kind === "ci") {
-			appendStepSummary(`### ✅ dun ci ${command.tasks.join(" ")}\n\nNothing affected vs ${result.affected.base}.\n`);
+			appendStepSummary(
+				`### ✅ dun ci ${command.tasks.join(" ")}\n\nNothing affected vs ${result.affected.base}.\n`,
+			);
 		}
 		return EXIT.ok;
 	}
@@ -172,10 +171,7 @@ export async function runCommand(
 	const usage = recordRun(state.project, {
 		via,
 		hook: origin.hook,
-		tasks: [
-			...state.requestedNames,
-			...(result.affected?.dropped ?? []),
-		],
+		tasks: [...state.requestedNames, ...(result.affected?.dropped ?? [])],
 		ran: state.planned.map((t) => t.name),
 		flags: state.targetFlags,
 		mode: state.mode,
@@ -204,25 +200,13 @@ export async function runCommand(
 	let cleanupFailures: FailedOutput[] = [];
 	let cleanupResults = new Map<string, TaskResult>();
 	if (cleanup !== undefined) {
-		stderrLine(
-			dim(
-				`finally: ${[
-					...cleanup.requestedNames,
-				].join(", ")}`,
-			),
-		);
+		stderrLine(dim(`finally: ${[...cleanup.requestedNames].join(", ")}`));
 		const after = await executePlan(cleanup, flags, false);
 		cleanupFailures = after.failures;
 		error ??= after.error;
 		cleanupResults = after.results;
 	}
-	usage?.end(
-		[
-			...main.results.values(),
-			...cleanupResults.values(),
-		],
-		error === undefined,
-	);
+	usage?.end([...main.results.values(), ...cleanupResults.values()], error === undefined);
 
 	if (flags.ci) {
 		const errors = new Map<string, string>();
@@ -231,15 +215,7 @@ export async function runCommand(
 				errors.set(r.name, r.error);
 			}
 		}
-		reportCi(
-			command.tasks,
-			main.report,
-			[
-				...main.failures,
-				...cleanupFailures,
-			],
-			errors,
-		);
+		reportCi(command.tasks, main.report, [...main.failures, ...cleanupFailures], errors);
 	}
 	if (error !== undefined) {
 		throw error;
@@ -273,15 +249,7 @@ function reportCi(
 			console.log(
 				formatAnnotation({
 					title: `dun: ${failure.name} failed`,
-					message:
-						[
-							...tail,
-							...(error !== undefined
-								? [
-										error,
-									]
-								: []),
-						].join("\n") || "failed",
+					message: [...tail, ...(error !== undefined ? [error] : [])].join("\n") || "failed",
 				}),
 			);
 		}
@@ -300,8 +268,11 @@ interface ExecOutcome {
 
 /** Whether a person is at a terminal: stdin and stdout are TTYs (DUN_ASSUME_TTY=1 says so for tests). */
 function terminalAttached(): boolean {
-	// oxlint-disable-next-line typescript/no-unnecessary-boolean-literal-compare -- isTTY is undefined, not false, when the stream is not a terminal.
-	return process.env.DUN_ASSUME_TTY === "1" || (process.stdin.isTTY === true && process.stdout.isTTY === true);
+	return (
+		process.env.DUN_ASSUME_TTY === "1" ||
+		// oxlint-disable-next-line typescript/no-unnecessary-boolean-literal-compare -- isTTY is undefined, not false, when the stream is not a terminal.
+		(process.stdin.isTTY === true && process.stdout.isTTY === true)
+	);
 }
 
 /**
@@ -320,23 +291,27 @@ export function chooseProfile(
 	terminal: boolean = terminalAttached(),
 ): Profile {
 	const shapesOutput =
-		flags.isolate
-		|| flags.json
-		|| flags.ci
-		|| flags.profile !== false
-		|| flags.logOrder !== "auto"
-		|| flags.outputLogs !== "full";
+		flags.isolate ||
+		flags.json ||
+		flags.ci ||
+		flags.profile !== false ||
+		flags.logOrder !== "auto" ||
+		flags.outputLogs !== "full";
 	if (!terminal || shapesOutput || planned.some((task) => task.timeoutMs !== undefined)) {
 		return "piped";
 	}
 	const names = new Set(order);
 	const services = new Set(planned.filter((task) => task.persistent).map((task) => task.name));
-	const waitsOnService = planned.some((task) => predecessors(task).some((dep) => names.has(dep) && services.has(dep)));
+	const waitsOnService = planned.some((task) =>
+		predecessors(task).some((dep) => names.has(dep) && services.has(dep)),
+	);
 	return !waitsOnService && isChain(tasks, order) ? "foreground" : "piped";
 }
 
 function argsFor(state: SharedRunState, task: Task): ArgValues {
-	return task.name === state.target?.name ? state.targetArgs : (state.defaultArgs.get(task.name) ?? {});
+	return task.name === state.target?.name
+		? state.targetArgs
+		: (state.defaultArgs.get(task.name) ?? {});
 }
 
 function restFor(state: SharedRunState, task: Task): string[] {
@@ -372,10 +347,7 @@ function cachedLine(task: Task, decision: CacheDecision): string {
 }
 
 function settled(result: TaskResult): StartedTask {
-	return {
-		unblocked: Promise.resolve(),
-		result: Promise.resolve(result),
-	};
+	return { unblocked: Promise.resolve(), result: Promise.resolve(result) };
 }
 
 /**
@@ -398,10 +370,7 @@ export function makeStart(
 	const masked = (result: TaskResult): TaskResult =>
 		mask === undefined || result.error === undefined
 			? result
-			: {
-					...result,
-					error: mask(result.error),
-				};
+			: { ...result, error: mask(result.error) };
 	return (task) => {
 		const startedP: Promise<StartedTask> = (async (): Promise<StartedTask> => {
 			const decision = await decideCache(state, task);
@@ -409,11 +378,7 @@ export function makeStart(
 			// we were hashing must not be followed by a fresh spawn the shutdown
 			// snapshot never saw.
 			if (lifecycleFor(task).shuttingDown) {
-				return settled({
-					name: task.name,
-					status: "aborted",
-					durationMs: 0,
-				});
+				return settled({ name: task.name, status: "aborted", durationMs: 0 });
 			}
 			if (cacheable(task) && decision.hit) {
 				const now = performance.now();
@@ -436,11 +401,7 @@ export function makeStart(
 					startedAt: now,
 					endedAt: now,
 					cached: true,
-					...(decision.previousOutput !== undefined
-						? {
-								output: decision.previousOutput,
-							}
-						: {}),
+					...(decision.previousOutput !== undefined ? { output: decision.previousOutput } : {}),
 				});
 			}
 
@@ -498,23 +459,17 @@ export function makeStart(
 					current = started;
 					const result = await started.result;
 					if (result.status !== "failed" || attempt >= max || lifecycle.shuttingDown) {
-						return max > 1
-							? {
-									...result,
-									attempts: attempt,
-								}
-							: result;
+						return max > 1 ? { ...result, attempts: attempt } : result;
 					}
 					const delay = retryDelayMs(task.retry as NonNullable<Task["retry"]>, attempt);
 					stderrLine(
 						`${yellow("↻")} ${task.name} failed — retrying (attempt ${attempt + 1}/${max})${delay > 0 ? dim(` in ${delay}ms`) : ""}`,
 					);
-					if ((delay > 0 && !(await sleepAbortable(delay, lifecycle.signal))) || lifecycle.shuttingDown) {
-						return {
-							...result,
-							status: "aborted",
-							attempts: attempt,
-						};
+					if (
+						(delay > 0 && !(await sleepAbortable(delay, lifecycle.signal))) ||
+						lifecycle.shuttingDown
+					) {
+						return { ...result, status: "aborted", attempts: attempt };
 					}
 				}
 			})();
@@ -544,12 +499,7 @@ export function makeStart(
 			// unexpected (cache I/O, spawn plumbing) becomes a failed result so
 			// the run degrades cleanly instead of crashing with orphaned children.
 			const message = error instanceof Error ? error.message : String(error);
-			const result = masked({
-				name: task.name,
-				status: "failed",
-				durationMs: 0,
-				error: message,
-			});
+			const result = masked({ name: task.name, status: "failed", durationMs: 0, error: message });
 			printStatus(task, result);
 			return settled(result);
 		});
@@ -568,8 +518,14 @@ export function makeStart(
  * Compute this task's cache decision now — at start time, so input globs see
  * whatever files its (already finished) dependencies produced.
  */
-async function decideCache(state: SharedRunState, task: Task, restore = true): Promise<CacheDecision> {
-	const subsetDeps = task.deps.filter((dep) => state.subset.has(dep) || state.fingerprints.has(dep));
+async function decideCache(
+	state: SharedRunState,
+	task: Task,
+	restore = true,
+): Promise<CacheDecision> {
+	const subsetDeps = task.deps.filter(
+		(dep) => state.subset.has(dep) || state.fingerprints.has(dep),
+	);
 	const decision = await checkCache(
 		state.project.rootDir,
 		task,
@@ -612,13 +568,7 @@ function markBackgroundReady(): void {
 		return;
 	}
 	try {
-		writeFileSync(
-			path,
-			JSON.stringify({
-				ready: true,
-				at: Date.now(),
-			}),
-		);
+		writeFileSync(path, JSON.stringify({ ready: true, at: Date.now() }));
 	} catch {
 		// the starter falls back to the log and the pid
 	}
@@ -643,7 +593,11 @@ function sendGithubMasks(state: SharedRunState, flags: GlobalFlags): void {
  * `main` marks the requested run (not its `finally` tasks): only it prints
  * the resume hint.
  */
-async function executePlan(state: SharedRunState, flags: GlobalFlags, main: boolean): Promise<ExecOutcome> {
+async function executePlan(
+	state: SharedRunState,
+	flags: GlobalFlags,
+	main: boolean,
+): Promise<ExecOutcome> {
 	const order = state.planned.map((t) => t.name);
 	const profile = chooseProfile(state.project.tasks, order, state.planned, flags);
 	sendGithubMasks(state, flags);
@@ -652,23 +606,21 @@ async function executePlan(state: SharedRunState, flags: GlobalFlags, main: bool
 		const logOrder =
 			flags.logOrder === "auto" ? (process.stdout.isTTY ? "stream" : "grouped") : flags.logOrder;
 		// Under --json all task output moves to stderr; stdout carries the report.
-		mux = new OutputMultiplexer(logOrder, flags.outputLogs, order, flags.json ? process.stderr : process.stdout, {
-			...(flags.ci
-				? {
-						ci: {
-							groups: inGithubActions(),
-						},
-					}
-				: {}),
-			...(maskingEnabled()
-				? {
-						mask: createMasker(state.secrets),
-					}
-				: {}),
-		});
+		mux = new OutputMultiplexer(
+			logOrder,
+			flags.outputLogs,
+			order,
+			flags.json ? process.stderr : process.stdout,
+			{
+				...(flags.ci ? { ci: { groups: inGithubActions() } } : {}),
+				...(maskingEnabled() ? { mask: createMasker(state.secrets) } : {}),
+			},
+		);
 	}
 	const concurrency =
-		profile === "foreground" ? 1 : (flags.concurrency ?? Math.max(1, navigator.hardwareConcurrency ?? 4));
+		profile === "foreground"
+			? 1
+			: (flags.concurrency ?? Math.max(1, navigator.hardwareConcurrency ?? 4));
 	const lifecycle = new Lifecycle();
 
 	let interrupted = false;
@@ -722,9 +674,7 @@ async function executePlan(state: SharedRunState, flags: GlobalFlags, main: bool
 		await emitArtifacts(report, state, flags);
 		stderrLine(formatSummary(report));
 
-		const failedResults = [
-			...outcome.results.values(),
-		].filter((r) => r.status === "failed");
+		const failedResults = [...outcome.results.values()].filter((r) => r.status === "failed");
 		if (failedResults.length > 0 || outcome.failed) {
 			await lifecycle.shutdown();
 			const resume = main
@@ -744,41 +694,26 @@ async function executePlan(state: SharedRunState, flags: GlobalFlags, main: bool
 			}
 			return done(
 				new DunError("task-failed", failureMessage(failedResults), {
-					failed: failedResults.map((r) => ({
-						task: r.name,
-						error: r.error,
-					})),
-					...(resume !== undefined
-						? {
-								resume,
-							}
-						: {}),
+					failed: failedResults.map((r) => ({ task: r.name, error: r.error })),
+					...(resume !== undefined ? { resume } : {}),
 				}),
 			);
 		}
 
 		if (outcome.services.size > 0) {
 			// Services pulled in only as dependencies served their dependents.
-			const keepAlive = [
-				...state.requestedNames,
-			].some((name) => state.project.tasks.get(name)?.persistent === true);
+			const keepAlive = [...state.requestedNames].some(
+				(name) => state.project.tasks.get(name)?.persistent === true,
+			);
 			if (!keepAlive) {
-				stderrLine(
-					dim(
-						`stopping ${[
-							...outcome.services.keys(),
-						].join(", ")}`,
-					),
-				);
+				stderrLine(dim(`stopping ${[...outcome.services.keys()].join(", ")}`));
 				await lifecycle.shutdown();
 				return done(undefined);
 			}
 			markBackgroundReady();
 			// A requested service keeps the run alive until Ctrl-C or it exits by itself.
 			const exited = await Promise.race(
-				[
-					...outcome.services.values(),
-				].map((handle) => handle.result),
+				[...outcome.services.values()].map((handle) => handle.result),
 			);
 			if (interrupted || lifecycle.shuttingDown) {
 				await lifecycle.shutdown();
@@ -786,9 +721,11 @@ async function executePlan(state: SharedRunState, flags: GlobalFlags, main: bool
 			}
 			await lifecycle.shutdown();
 			return done(
-				new DunError("task-failed", `Service "${exited.name}" exited unexpectedly (${exited.error ?? "no error"}).`, {
-					task: exited.name,
-				}),
+				new DunError(
+					"task-failed",
+					`Service "${exited.name}" exited unexpectedly (${exited.error ?? "no error"}).`,
+					{ task: exited.name },
+				),
 			);
 		}
 
@@ -799,15 +736,17 @@ async function executePlan(state: SharedRunState, flags: GlobalFlags, main: bool
 }
 
 /** Emit the --json report (stdout) and/or the --profile Chrome trace. */
-async function emitArtifacts(report: RunReport, state: SharedRunState, flags: GlobalFlags): Promise<void> {
+async function emitArtifacts(
+	report: RunReport,
+	state: SharedRunState,
+	flags: GlobalFlags,
+): Promise<void> {
 	if (flags.json) {
 		console.log(JSON.stringify(report, null, 2));
 	}
 	if (flags.profile !== false) {
 		const path = resolve(state.project.rootDir, flags.profile);
-		mkdirSync(dirname(path), {
-			recursive: true,
-		});
+		mkdirSync(dirname(path), { recursive: true });
 		await Bun.write(path, JSON.stringify(toChromeTrace(report)));
 		stderrLine(dim(`profile written to ${flags.profile}`));
 	}
@@ -815,10 +754,13 @@ async function emitArtifacts(report: RunReport, state: SharedRunState, flags: Gl
 
 export function printStatus(task: Task, result: TaskResult): void {
 	if (result.status === "ok" && !task.persistent) {
-		const attempts = result.attempts !== undefined && result.attempts > 1 ? `, ${result.attempts} attempts` : "";
+		const attempts =
+			result.attempts !== undefined && result.attempts > 1 ? `, ${result.attempts} attempts` : "";
 		stderrLine(`${green("✓")} ${task.name} ${dim(`(${result.durationMs}ms${attempts})`)}`);
 	} else if (result.status === "failed") {
-		stderrLine(`${red("✗")} ${task.name} ${dim(`(${result.durationMs}ms)`)} ${result.error ?? ""}`.trimEnd());
+		stderrLine(
+			`${red("✗")} ${task.name} ${dim(`(${result.durationMs}ms)`)} ${result.error ?? ""}`.trimEnd(),
+		);
 	}
 }
 
@@ -841,13 +783,7 @@ function printDryRun(
 	requested: Task[],
 	flags: GlobalFlags,
 	decisions: ReadonlyMap<string, CacheDecision>,
-	affected:
-		| {
-				base: string;
-				kept: string[];
-				dropped: string[];
-		  }
-		| undefined,
+	affected: { base: string; kept: string[]; dropped: string[] } | undefined,
 ): number {
 	const requestedNames = new Set(requested.map((t) => t.name));
 	const planned = state.planned;
@@ -856,48 +792,40 @@ function printDryRun(
 			JSON.stringify(
 				{
 					plan: planned.map((task) => {
-						const inactive = task.depEdges.map((edge) => edge.task).filter((dep) => !task.deps.includes(dep));
+						const inactive = task.depEdges
+							.map((edge) => edge.task)
+							.filter((dep) => !task.deps.includes(dep));
 						return {
 							name: task.name,
 							requested: requestedNames.has(task.name),
 							deps: task.deps,
-							...(task.after.length > 0
-								? {
-										after: task.after,
-									}
-								: {}),
-							...(inactive.length > 0
-								? {
-										inactiveDeps: inactive,
-									}
-								: {}),
+							...(task.after.length > 0 ? { after: task.after } : {}),
+							...(inactive.length > 0 ? { inactiveDeps: inactive } : {}),
 							persistent: task.persistent,
-							hasRun: task.run !== undefined || task.command !== undefined || task.script !== undefined,
+							hasRun:
+								task.run !== undefined || task.command !== undefined || task.script !== undefined,
 							cached: decisions.get(task.name)?.hit === true,
 						};
 					}),
-					...(state.mode !== ""
-						? {
-								mode: state.mode,
-							}
-						: {}),
-					...(affected !== undefined
-						? {
-								affected,
-							}
-						: {}),
+					...(state.mode !== "" ? { mode: state.mode } : {}),
+					...(affected !== undefined ? { affected } : {}),
 				},
 				null,
 				2,
 			),
 		);
 	} else {
-		console.log(dim(`plan (dependencies first)${state.mode !== "" ? ` · mode ${state.mode}` : ""}:`));
+		console.log(
+			dim(`plan (dependencies first)${state.mode !== "" ? ` · mode ${state.mode}` : ""}:`),
+		);
 		for (const task of planned) {
 			const marker = requestedNames.has(task.name) ? "*" : " ";
-			const cachedNote = decisions.get(task.name)?.hit === true ? dim(" (cached — would skip)") : "";
+			const cachedNote =
+				decisions.get(task.name)?.hit === true ? dim(" (cached — would skip)") : "";
 			const afterNote = task.after.length > 0 ? dim(` (after ${task.after.join(", ")})`) : "";
-			console.log(`  ${marker} ${task.name}${task.persistent ? dim(" (service)") : ""}${afterNote}${cachedNote}`);
+			console.log(
+				`  ${marker} ${task.name}${task.persistent ? dim(" (service)") : ""}${afterNote}${cachedNote}`,
+			);
 		}
 		console.log(dim("* requested — nothing was run (--dry)"));
 	}

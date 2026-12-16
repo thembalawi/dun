@@ -49,9 +49,13 @@ export declare namespace StandardSchemaV1 {
 		readonly output: Output;
 	}
 
-	export type InferInput<Schema extends StandardSchemaV1> = NonNullable<Schema["~standard"]["types"]>["input"];
+	export type InferInput<Schema extends StandardSchemaV1> = NonNullable<
+		Schema["~standard"]["types"]
+	>["input"];
 
-	export type InferOutput<Schema extends StandardSchemaV1> = NonNullable<Schema["~standard"]["types"]>["output"];
+	export type InferOutput<Schema extends StandardSchemaV1> = NonNullable<
+		Schema["~standard"]["types"]
+	>["output"];
 }
 
 // --------------------------------------------------------------------------
@@ -85,25 +89,10 @@ export interface ArgSpec {
 /** A flag declaration: an `ArgSpec`, or any Standard Schema (zod, valibot, ...). */
 export type ArgDecl = ArgSpec | StandardSchemaV1;
 
-type InferSpec<S> = S extends {
-	type: "boolean";
-}
+type InferSpec<S> = S extends { type: "boolean" }
 	? boolean
-	:
-			| (S extends {
-					choices: readonly (infer C)[];
-			  }
-					? C
-					: string)
-			| (S extends {
-					required: true;
-			  }
-					? never
-					: S extends {
-								default: string;
-							}
-						? never
-						: undefined);
+	: | (S extends { choices: readonly (infer C)[] } ? C : string)
+		| (S extends { required: true } ? never : S extends { default: string } ? never : undefined);
 
 type InferArg<S> = S extends StandardSchemaV1 ? StandardSchemaV1.InferOutput<S> : InferSpec<S>;
 
@@ -122,25 +111,13 @@ export type EnvKeys<K extends string> = {
 /** `env` as a task declares it: a Standard Schema, or the list of key names it reads (`[]` = none). */
 export type EnvDecl = StandardSchemaV1 | readonly string[];
 
-export type EnvOut<E> = [
-	E,
-] extends [
-	StandardSchemaV1,
-]
+export type EnvOut<E> = [E] extends [StandardSchemaV1]
 	? StandardSchemaV1.InferOutput<E>
-	: [
-				E,
-			] extends [
-				readonly (infer K extends string)[],
-			]
+	: [E] extends [readonly (infer K extends string)[]]
 		? EnvKeys<K>
 		: RawEnv;
 
-export type ArgsOut<A> = [
-	A,
-] extends [
-	Record<string, ArgDecl>,
-]
+export type ArgsOut<A> = [A] extends [Record<string, ArgDecl>]
 	? InferArgs<A>
 	: Record<string, never>;
 
@@ -174,14 +151,8 @@ export type QualifiedDep = `^${string}` | `${string}#${string}`;
 type RunFn<F> = Extract<NonNullable<F>, (...args: never) => unknown>;
 
 /** The awaited return type of a task's `run()` — its data output (commands have none). */
-export type OutputOf<T> = T extends {
-	run?: infer F;
-}
-	? [
-			RunFn<F>,
-		] extends [
-			never,
-		]
+export type OutputOf<T> = T extends { run?: infer F }
+	? [RunFn<F>] extends [never]
 		? undefined
 		: RunFn<F> extends (...args: never) => infer R
 			? Awaited<R>
@@ -197,24 +168,12 @@ export interface OptionalDep {
 
 type DepEntryName<E> = E extends string
 	? E
-	: E extends {
-				readonly task: infer N extends string;
-			}
+	: E extends { readonly task: infer N extends string }
 		? N
 		: never;
 
-type DepEntryOut<E> = [
-	E,
-] extends [
-	DepRef<string, infer O>,
-]
-	? E extends
-			| {
-					readonly if: unknown;
-			  }
-			| {
-					readonly optional: true;
-			  }
+type DepEntryOut<E> = [E] extends [DepRef<string, infer O>]
+	? E extends { readonly if: unknown } | { readonly optional: true }
 		? O | undefined
 		: O
 	: unknown;
@@ -548,21 +507,17 @@ export type Tasks = Record<string, TaskEntry>;
 
 type At<X, K> = K extends keyof X ? X[K] : unknown;
 /** E[K] is a schema's output, or the key names of an `env` list (a string union; never for `[]`). */
-type EnvOf<X> = unknown extends X
-	? RawEnv
-	: [
-				X,
-			] extends [
-				string,
-			]
-		? EnvKeys<X & string>
-		: X;
+type EnvOf<X> = unknown extends X ? RawEnv : [X] extends [string] ? EnvKeys<X & string> : X;
 type ArgsOf<X> = unknown extends X ? Record<string, never> : InferArgs<X>;
 type DepsOf<X> = X extends readonly unknown[] ? DepsDataOf<X> : Readonly<Record<string, unknown>>;
 
 /** Every runnable name: top-level keys, plus `ns:task` for namespaced ones. */
 export type FlatNames<D, N> = {
-	[K in keyof D & string]: K extends keyof N ? (unknown extends N[K] ? K : `${K}:${keyof N[K] & string}`) : K;
+	[K in keyof D & string]: K extends keyof N
+		? unknown extends N[K]
+			? K
+			: `${K}:${keyof N[K] & string}`
+		: K;
 }[keyof D & string];
 
 /**
@@ -574,25 +529,15 @@ export type FlatNames<D, N> = {
  * the intersection) and pushed checking a small do.ts past 3 GB.
  */
 type EntryShape<E, A, Dp, St, Fi, D, Names extends string, Mode extends string> = {
-	[K in keyof E]: {
-		env?: StandardSchemaV1<unknown, E[K]> | readonly E[K][];
-	};
+	[K in keyof E]: { env?: StandardSchemaV1<unknown, E[K]> | readonly E[K][] };
 } & {
-	[K in keyof A]: {
-		args?: A[K] & Record<string, ArgDecl>;
-	};
+	[K in keyof A]: { args?: A[K] & Record<string, ArgDecl> };
 } & {
-	[K in keyof Dp]: {
-		deps?: Dp[K];
-	};
+	[K in keyof Dp]: { deps?: Dp[K] };
 } & {
-	[K in keyof St]: {
-		steps?: St[K];
-	};
+	[K in keyof St]: { steps?: St[K] };
 } & {
-	[K in keyof Fi]: {
-		finally?: Fi[K];
-	};
+	[K in keyof Fi]: { finally?: Fi[K] };
 } & {
 	[K in keyof D]:
 		| Command
@@ -603,24 +548,20 @@ type EntryShape<E, A, Dp, St, Fi, D, Names extends string, Mode extends string> 
 
 /** What a namespace remembers about each entry, for name checks in `defineTasks`. */
 type NsShape<D, Dp, St, Fi> = {
-	[K in keyof D]: {
-		deps: At<Dp, K>;
-		steps: At<St, K>;
-		finally: At<Fi, K>;
-	};
+	[K in keyof D]: { deps: At<Dp, K>; steps: At<St, K>; finally: At<Fi, K> };
 };
 
-type CheckList<X, Allowed> = unknown extends X ? unknown : X extends readonly Allowed[] ? unknown : readonly Allowed[];
+type CheckList<X, Allowed> = unknown extends X
+	? unknown
+	: X extends readonly Allowed[]
+		? unknown
+		: readonly Allowed[];
 
 type RequiredDepName<E> = E extends string
 	? E
-	: E extends {
-				readonly optional: true;
-			}
+	: E extends { readonly optional: true }
 		? never
-		: E extends {
-					readonly task: infer N extends string;
-				}
+		: E extends { readonly task: infer N extends string }
 			? N
 			: never;
 
@@ -629,17 +570,9 @@ type DepNames<X> = X extends readonly (infer E)[] ? RequiredDepName<E> : never;
 /** Resolves to `unknown` when every required dep name is known (or deps are plain `string`s). */
 type DepsChecked<X, Names extends string> = unknown extends X
 	? unknown
-	: [
-				DepNames<X>,
-			] extends [
-				Names | QualifiedDep,
-			]
+	: [DepNames<X>] extends [Names | QualifiedDep]
 		? unknown
-		: [
-					string,
-				] extends [
-					DepNames<X>,
-				]
+		: [string] extends [DepNames<X>]
 			? unknown
 			: readonly (DepEntry<Names | QualifiedDep> | OptionalDep)[];
 
@@ -680,7 +613,10 @@ export interface MemberDefaults extends Omit<TaskMeta, "steps" | "finally"> {
 	deps?: readonly DepEntry[];
 }
 
-export interface DefineOptions<Names extends string = string, Modes extends readonly string[] = readonly string[]> {
+export interface DefineOptions<
+	Names extends string = string,
+	Modes extends readonly string[] = readonly string[],
+> {
 	/** Allowed `--mode` values; the first is the default. Picks `.env.<mode>` files. */
 	modes?: Modes;
 	/** Per-task-name defaults for workspace members, e.g. `{ tsc: { deps: ["^tsc"] } }`. */
@@ -700,9 +636,7 @@ export type DefineInput<E, A, Dp, St, Fi, D, N, Mode extends string> = EntryShap
 	NoInfer<FlatNames<D, N>>,
 	Mode
 > & {
-	[K in keyof N]: {
-		readonly "~ns"?: N[K];
-	};
+	[K in keyof N]: { readonly "~ns"?: N[K] };
 } & {
 	// Over keyof D, not keyof N: a second reverse mapping over N would add
 	// empty inference candidates and lose the namespace contents.
@@ -716,9 +650,7 @@ export type DefineInput<E, A, Dp, St, Fi, D, N, Mode extends string> = EntryShap
 			: unknown) &
 			(unknown extends DepsChecked<At<Dp, K>, FlatNames<D, N>>
 				? unknown
-				: {
-						deps?: DepsChecked<At<Dp, K>, FlatNames<D, N>>;
-					})
+				: { deps?: DepsChecked<At<Dp, K>, FlatNames<D, N>> })
 	>;
 };
 

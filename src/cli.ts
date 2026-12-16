@@ -5,6 +5,7 @@
  */
 
 import { pathToFileURL } from "node:url";
+
 import { localInstall } from "~/cli/local";
 import { parseCli, wantsJsonErrors } from "~/cli/parse";
 import { DunError, EXIT } from "~/core/errors";
@@ -17,7 +18,9 @@ async function main(): Promise<number> {
 	switch (command.kind) {
 		case "help": {
 			const { renderCommandHelp, renderHelp } = await import("~/cli/help");
-			process.stdout.write(command.command === undefined ? renderHelp() : renderCommandHelp(command.command));
+			process.stdout.write(
+				command.command === undefined ? renderHelp() : renderCommandHelp(command.command),
+			);
 			return EXIT.ok;
 		}
 		case "version": {
@@ -78,9 +81,7 @@ async function main(): Promise<number> {
 		}
 		case "skill": {
 			const { skillCommand } = await import("~/cli/skill");
-			return await skillCommand(command.action, command.global, {
-				force: flags.force,
-			});
+			return await skillCommand(command.action, command.global, { force: flags.force });
 		}
 		case "doctor": {
 			const { doctorCommand } = await import("~/cli/doctor");
@@ -96,9 +97,7 @@ async function main(): Promise<number> {
 		}
 		case "print-env": {
 			const { printEnvCommand } = await import("~/cli/print-env");
-			return await printEnvCommand(command.task, flags, {
-				reveal: flags.reveal,
-			});
+			return await printEnvCommand(command.task, flags, { reveal: flags.reveal });
 		}
 		case "explain": {
 			const { explainCommand } = await import("~/cli/explain");
@@ -141,11 +140,7 @@ if (local !== undefined) {
 			if (wantJson) {
 				stderrLine(
 					JSON.stringify({
-						error: {
-							code: error.code,
-							message: error.message,
-							detail: error.detail ?? null,
-						},
+						error: { code: error.code, message: error.message, detail: error.detail ?? null },
 					}),
 				);
 			} else {

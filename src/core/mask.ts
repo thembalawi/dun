@@ -57,14 +57,7 @@ export function urlPasswords(value: string): string[] {
  * each of its long-enough lines, so line-by-line masking still catches it.
  * Longest first, without duplicates.
  */
-export function secretValues(
-	entries: Iterable<
-		readonly [
-			key: string,
-			value: string,
-		]
-	>,
-): string[] {
+export function secretValues(entries: Iterable<readonly [key: string, value: string]>): string[] {
 	const found = new Set<string>();
 	const add = (value: string): void => {
 		if (value.length < MIN_SECRET_LENGTH) {
@@ -87,31 +80,12 @@ export function secretValues(
 			add(password);
 		}
 	}
-	return [
-		...found,
-	].sort((a, b) => b.length - a.length);
+	return [...found].sort((a, b) => b.length - a.length);
 }
 
 /** `secretValues` for the provenance map of a resolved cascade (every key an env file defines). */
-export function secretsOf(
-	keys: ReadonlyMap<
-		string,
-		{
-			readonly value: string;
-		}
-	>,
-): string[] {
-	return secretValues(
-		[
-			...keys,
-		].map(
-			([key, entry]) =>
-				[
-					key,
-					entry.value,
-				] as const,
-		),
-	);
+export function secretsOf(keys: ReadonlyMap<string, { readonly value: string }>): string[] {
+	return secretValues([...keys].map(([key, entry]) => [key, entry.value] as const));
 }
 
 function escapeRegExp(text: string): string {
@@ -138,10 +112,15 @@ export function createMasker(secrets: readonly string[]): (text: string) => stri
 export function githubMaskCommands(secrets: readonly string[]): string[] {
 	return secrets
 		.filter((secret) => secret.length >= MIN_SECRET_LENGTH && !secret.includes("\n"))
-		.map((secret) => `::add-mask::${secret.replaceAll("%", "%25").replaceAll("\r", "%0D").replaceAll("\n", "%0A")}`);
+		.map(
+			(secret) =>
+				`::add-mask::${secret.replaceAll("%", "%25").replaceAll("\r", "%0D").replaceAll("\n", "%0A")}`,
+		);
 }
 
 /** Masking in piped logs is on unless `<PREFIX>NO_MASK=1`. */
-export function maskingEnabled(env: Readonly<Record<string, string | undefined>> = process.env): boolean {
+export function maskingEnabled(
+	env: Readonly<Record<string, string | undefined>> = process.env,
+): boolean {
 	return env[`${ENV_PREFIX}NO_MASK`] !== "1";
 }

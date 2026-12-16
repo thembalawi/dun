@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+
 import {
 	COLOURS,
 	captureScenes,
@@ -18,28 +19,15 @@ const ESC = String.fromCharCode(27);
 
 describe("parseAnsi", () => {
 	test("splits styled runs and merges runs with the same style", () => {
-		const lines = parseAnsi(`${ESC}[1mbold${ESC}[22m plain ${ESC}[31mred${ESC}[39m${ESC}[31m too${ESC}[0m`);
+		const lines = parseAnsi(
+			`${ESC}[1mbold${ESC}[22m plain ${ESC}[31mred${ESC}[39m${ESC}[31m too${ESC}[0m`,
+		);
 
 		expect(lines).toEqual([
 			[
-				{
-					text: "bold",
-					fg: null,
-					bold: true,
-					dim: false,
-				},
-				{
-					text: " plain ",
-					fg: null,
-					bold: false,
-					dim: false,
-				},
-				{
-					text: "red too",
-					fg: "red",
-					bold: false,
-					dim: false,
-				},
+				{ text: "bold", fg: null, bold: true, dim: false },
+				{ text: " plain ", fg: null, bold: false, dim: false },
+				{ text: "red too", fg: "red", bold: false, dim: false },
 			],
 		]);
 	});
@@ -48,35 +36,16 @@ describe("parseAnsi", () => {
 		const lines = parseAnsi(`${ESC}[2mdim${ESC}[0m|${ESC}[92mgo${ESC}[m`);
 
 		expect(lines[0]).toEqual([
-			{
-				text: "dim",
-				fg: null,
-				bold: false,
-				dim: true,
-			},
-			{
-				text: "|",
-				fg: null,
-				bold: false,
-				dim: false,
-			},
-			{
-				text: "go",
-				fg: "bright-green",
-				bold: false,
-				dim: false,
-			},
+			{ text: "dim", fg: null, bold: false, dim: true },
+			{ text: "|", fg: null, bold: false, dim: false },
+			{ text: "go", fg: "bright-green", bold: false, dim: false },
 		]);
 	});
 
 	test("drops other escape sequences, carriage returns, trailing blanks and a trailing empty line", () => {
 		const lines = parseAnsi(`${ESC}[2Kone  \r\n\ntwo${ESC}[0m   \n`);
 
-		expect(lines.map(plainOf)).toEqual([
-			"one",
-			"",
-			"two",
-		]);
+		expect(lines.map(plainOf)).toEqual(["one", "", "two"]);
 	});
 
 	test("knows all sixteen colour names in order", () => {
@@ -101,18 +70,14 @@ describe("normalise and inPlanOrder", () => {
 	});
 
 	test("refuses a duration it cannot normalise", () => {
-		expect(() => normalise(`${ESC}[32m✓${ESC}[39m other ${ESC}[2m(412ms)${ESC}[22m`)).toThrow("unnormalised duration");
+		expect(() => normalise(`${ESC}[32m✓${ESC}[39m other ${ESC}[2m(412ms)${ESC}[22m`)).toThrow(
+			"unnormalised duration",
+		);
 	});
 
 	test("puts finished tasks in plan order and keeps the summary last", () => {
 		const lines = parseAnsi(
-			[
-				"test | a",
-				"✓ test (cached)",
-				"lint | b",
-				"✓ lint (cached)",
-				"— 2 ok",
-			].join("\n"),
+			["test | a", "✓ test (cached)", "lint | b", "✓ lint (cached)", "— 2 ok"].join("\n"),
 		);
 
 		expect(inPlanOrder(lines).map(plainOf)).toEqual([
@@ -129,14 +94,8 @@ describe("wrapLines", () => {
 	test("breaks at the column and keeps each piece's style", () => {
 		const wrapped = wrapLines(parseAnsi(`${ESC}[1mabcdef${ESC}[22mgh`), 4);
 
-		expect(wrapped.map(plainOf)).toEqual([
-			"abcd",
-			"efgh",
-		]);
-		expect(wrapped[1]?.map((span) => span.bold)).toEqual([
-			true,
-			false,
-		]);
+		expect(wrapped.map(plainOf)).toEqual(["abcd", "efgh"]);
+		expect(wrapped[1]?.map((span) => span.bold)).toEqual([true, false]);
 	});
 });
 
@@ -156,23 +115,7 @@ describe("the four scenes", () => {
 
 		const exits = first.map((scene) => scene.commands.map((command) => command.exit));
 
-		expect(exits).toEqual([
-			[
-				0,
-			],
-			[
-				0,
-				0,
-			],
-			[
-				2,
-				2,
-			],
-			[
-				0,
-				0,
-			],
-		]);
+		expect(exits).toEqual([[0], [0, 0], [2, 2], [0, 0]]);
 
 		const text = first.map((scene) => scene.lines.map(plainOf).join("\n"));
 
@@ -189,25 +132,11 @@ describe("the four scenes", () => {
 		for (const scene of first) {
 			expect(scene.columns).toBe(80);
 			expect(scene.lines[0]).toEqual([
-				{
-					text: "$ ",
-					fg: null,
-					bold: false,
-					dim: true,
-				},
-				{
-					text: scene.commands[0]?.shown ?? "",
-					fg: null,
-					bold: true,
-					dim: false,
-				},
+				{ text: "$ ", fg: null, bold: false, dim: true },
+				{ text: scene.commands[0]?.shown ?? "", fg: null, bold: true, dim: false },
 			]);
 			for (const line of scene.lines) {
-				expect(
-					[
-						...plainOf(line),
-					].length,
-				).toBeLessThanOrEqual(80);
+				expect([...plainOf(line)].length).toBeLessThanOrEqual(80);
 			}
 		}
 
@@ -222,23 +151,15 @@ describe("the four scenes", () => {
 	}, 60_000);
 
 	test("the committed files have the scene shape and the demo draws scene 2", () => {
-		for (const index of [
-			1,
-			2,
-			3,
-			4,
-		]) {
-			const scene = JSON.parse(readFileSync(join(MEDIA, "scenes", `${index}.json`), "utf8")) as Scene;
+		for (const index of [1, 2, 3, 4]) {
+			const scene = JSON.parse(
+				readFileSync(join(MEDIA, "scenes", `${index}.json`), "utf8"),
+			) as Scene;
 
 			expect(scene.columns).toBe(80);
 			expect(scene.lines.length).toBeGreaterThan(2);
 			for (const span of scene.lines.flat()) {
-				expect(Object.keys(span)).toEqual([
-					"text",
-					"fg",
-					"bold",
-					"dim",
-				]);
+				expect(Object.keys(span)).toEqual(["text", "fg", "bold", "dim"]);
 				expect(span.fg === null || COLOURS.includes(span.fg)).toBe(true);
 			}
 		}

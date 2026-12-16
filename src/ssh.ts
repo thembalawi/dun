@@ -28,6 +28,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { dirname } from "node:path/posix";
+
 import type {
 	RemoteCommand,
 	RemoteInput,
@@ -77,7 +78,12 @@ function render(value: unknown): string {
 	if (Array.isArray(value)) {
 		return value.map((item) => render(item)).join(" ");
 	}
-	if (typeof value === "object" && value !== null && "raw" in value && typeof value.raw === "string") {
+	if (
+		typeof value === "object" &&
+		value !== null &&
+		"raw" in value &&
+		typeof value.raw === "string"
+	) {
 		return value.raw;
 	}
 	return shellQuote(String(value));
@@ -100,9 +106,7 @@ async function pump(
 	let all = "";
 	let tail = "";
 	for await (const chunk of stream) {
-		const text = decoder.decode(chunk, {
-			stream: true,
-		});
+		const text = decoder.decode(chunk, { stream: true });
 		all += text;
 		const lines = (tail + text).split("\n");
 		tail = lines.pop() ?? "";
@@ -122,15 +126,9 @@ async function pump(
 function sshProgram(): string[] {
 	const override = process.env.DUN_SSH;
 	if (override === undefined || override === "") {
-		return [
-			"ssh",
-		];
+		return ["ssh"];
 	}
-	return override.startsWith("[")
-		? (JSON.parse(override) as string[])
-		: [
-				override,
-			];
+	return override.startsWith("[") ? (JSON.parse(override) as string[]) : [override];
 }
 
 function stdinFor(input: RemoteInput | undefined, tty: boolean): "inherit" | "ignore" | Blob {
@@ -140,9 +138,7 @@ function stdinFor(input: RemoteInput | undefined, tty: boolean): "inherit" | "ig
 	if (input === "inherit" || input instanceof Blob) {
 		return input;
 	}
-	return new Blob([
-		input,
-	]);
+	return new Blob([input]);
 }
 
 interface CommandSpec {
@@ -167,35 +163,20 @@ async function runRemote(conn: Connection, spec: CommandSpec): Promise<RemoteRes
 	if (conn.signal.aborted) {
 		throw new Error(`ssh ${conn.target}: \`${shown}\` was not started: the task was aborted`);
 	}
-	const full = spec.cwd === undefined ? spec.command : `cd ${quotePath(spec.cwd)} && ${spec.command}`;
+	const full =
+		spec.cwd === undefined ? spec.command : `cd ${quotePath(spec.cwd)} && ${spec.command}`;
 	const output = spec.tty ? "inherit" : "pipe";
-	const proc = Bun.spawn(
-		[
-			...sshProgram(),
-			...(spec.tty
-				? [
-						"-t",
-					]
-				: []),
-			...conn.args,
-			full,
-		],
-		{
-			// Bun.spawn's default env is the one the process started with; pass the live one.
-			env: {
-				...process.env,
-			},
-			stdin: stdinFor(spec.stdin, spec.tty),
-			stdout: output,
-			stderr: output,
-		},
-	);
+	const proc = Bun.spawn([...sshProgram(), ...(spec.tty ? ["-t"] : []), ...conn.args, full], {
+		// Bun.spawn's default env is the one the process started with; pass the live one.
+		env: { ...process.env },
+		stdin: stdinFor(spec.stdin, spec.tty),
+		stdout: output,
+		stderr: output,
+	});
 	const onAbort = (): void => {
 		proc.kill();
 	};
-	conn.signal.addEventListener("abort", onAbort, {
-		once: true,
-	});
+	conn.signal.addEventListener("abort", onAbort, { once: true });
 	try {
 		const prefix = `${conn.label} | `;
 		const [stdout, stderr, exitCode] = await Promise.all([
@@ -211,14 +192,13 @@ async function runRemote(conn: Connection, spec: CommandSpec): Promise<RemoteRes
 			throw new Error(`ssh ${conn.target}: \`${shown}\` was stopped: the task was aborted`);
 		}
 		if (exitCode !== 0 && !spec.nothrow) {
-			const hint = exitCode === 255 ? " (ssh could not connect or log in, or the command itself exited 255)" : "";
+			const hint =
+				exitCode === 255
+					? " (ssh could not connect or log in, or the command itself exited 255)"
+					: "";
 			throw new Error(`ssh ${conn.target}: \`${shown}\` exited with code ${exitCode}${hint}`);
 		}
-		return {
-			exitCode,
-			stdout,
-			stderr,
-		};
+		return { exitCode, stdout, stderr };
 	} finally {
 		conn.signal.removeEventListener("abort", onAbort);
 	}
@@ -248,10 +228,7 @@ class RemoteCommandPromise extends Promise<RemoteResult> implements RemoteComman
 	constructor(conn: Connection, command: string) {
 		let settle: Settle | undefined;
 		super((resolve, reject) => {
-			settle = {
-				resolve,
-				reject,
-			};
+			settle = { resolve, reject };
 		});
 		this.#conn = conn;
 		this.#spec = {
@@ -333,7 +310,11 @@ function uploadCommand(path: string, mode: number): string {
  * Open a session to `target` (anything `ssh` accepts: `user@host`, a host
  * alias from `~/.ssh/config`). Nothing connects until the first command.
  */
-export async function ssh(ctx: SshContext, target: string, options: SshOptions = {}): Promise<SshSession> {
+export async function ssh(
+	ctx: SshContext,
+	target: string,
+	options: SshOptions = {},
+): Promise<SshSession> {
 	// ssh would read a leading "-" as an option (`-oProxyCommand=...` runs a
 	// local command), so a target from input could run code on this machine.
 	if (target === "" || target.startsWith("-")) {
@@ -366,11 +347,7 @@ export async function ssh(ctx: SshContext, target: string, options: SshOptions =
 	const conn: Connection = {
 		target,
 		label: options.label ?? target.replace(/^.*@/, ""),
-		args: [
-			...control,
-			...userArgs,
-			target,
-		],
+		args: [...control, ...userArgs, target],
 		signal: ctx.signal,
 	};
 
@@ -382,39 +359,22 @@ export async function ssh(ctx: SshContext, target: string, options: SshOptions =
 				return;
 			}
 			if (existsSync(join(socketDir, "s"))) {
-				const proc = Bun.spawn(
-					[
-						...sshProgram(),
-						...control,
-						...userArgs,
-						"-O",
-						"exit",
-						target,
-					],
-					{
-						env: {
-							...process.env,
-						},
-						stdin: "ignore",
-						stdout: "ignore",
-						stderr: "ignore",
-					},
-				);
+				const proc = Bun.spawn([...sshProgram(), ...control, ...userArgs, "-O", "exit", target], {
+					env: { ...process.env },
+					stdin: "ignore",
+					stdout: "ignore",
+					stderr: "ignore",
+				});
 				await proc.exited;
 			}
-			await rm(socketDir, {
-				recursive: true,
-				force: true,
-			});
+			await rm(socketDir, { recursive: true, force: true });
 		})();
 		return closing;
 	};
 	const onAbort = (): void => {
 		void close();
 	};
-	ctx.signal.addEventListener("abort", onAbort, {
-		once: true,
-	});
+	ctx.signal.addEventListener("abort", onAbort, { once: true });
 
 	const shell: RemoteShell = (strings, ...values) =>
 		new RemoteCommandPromise(conn, buildRemoteCommand(strings, values));
@@ -427,7 +387,9 @@ export async function ssh(ctx: SshContext, target: string, options: SshOptions =
 		upload: async (path, content, uploadOptions = {}) => {
 			const mode = uploadOptions.mode ?? 0o600;
 			if (!Number.isInteger(mode) || mode < 0 || mode > 0o7777) {
-				throw new Error(`ssh ${target}: upload mode must be a file mode like 0o600, got ${String(mode)}`);
+				throw new Error(
+					`ssh ${target}: upload mode must be a file mode like 0o600, got ${String(mode)}`,
+				);
 			}
 			const result = await runRemote(conn, {
 				command: uploadCommand(path, mode),

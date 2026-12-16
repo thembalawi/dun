@@ -7,6 +7,7 @@
 
 import { realpathSync } from "node:fs";
 import { isAbsolute, relative, resolve } from "node:path";
+
 import { DunError } from "~/core/errors";
 import { githubBase } from "~/core/github";
 import { compile, matches } from "~/core/globs";
@@ -53,12 +54,7 @@ async function git(args: string[], cwd: string): Promise<GitOutput> {
 				"core.quotepath=false",
 				...args,
 			],
-			{
-				cwd,
-				stdin: "ignore",
-				stdout: "pipe",
-				stderr: "pipe",
-			},
+			{ cwd, stdin: "ignore", stdout: "pipe", stderr: "pipe" },
 		);
 	} catch {
 		throw new DunError("git", "--affected requires the git CLI, which was not found on PATH.");
@@ -68,37 +64,25 @@ async function git(args: string[], cwd: string): Promise<GitOutput> {
 		new Response(proc.stderr as ReadableStream).text(),
 		proc.exited,
 	]);
-	return {
-		ok: code === 0,
-		stdout: stdout.trim(),
-		stderr: stderr.trim(),
-	};
+	return { ok: code === 0, stdout: stdout.trim(), stderr: stderr.trim() };
 }
 
 async function revExists(rev: string, cwd: string): Promise<boolean> {
-	const out = await git(
-		[
-			"rev-parse",
-			"--verify",
-			"--quiet",
-			`${rev}^{commit}`,
-		],
-		cwd,
-	);
+	const out = await git(["rev-parse", "--verify", "--quiet", `${rev}^{commit}`], cwd);
 	return out.ok;
 }
 
 /** Detect the changed-file set vs a base rev (plus working tree + untracked). */
-export async function detectChanged(rootDir: string, baseArg: string | undefined): Promise<ChangedResult> {
-	const top = await git(
-		[
-			"rev-parse",
-			"--show-toplevel",
-		],
-		rootDir,
-	);
+export async function detectChanged(
+	rootDir: string,
+	baseArg: string | undefined,
+): Promise<ChangedResult> {
+	const top = await git(["rev-parse", "--show-toplevel"], rootDir);
 	if (!top.ok) {
-		throw new DunError("git", `--affected requires a git repository (${top.stderr || "not a git repository"}).`);
+		throw new DunError(
+			"git",
+			`--affected requires a git repository (${top.stderr || "not a git repository"}).`,
+		);
 	}
 	const gitRoot = canon(top.stdout);
 
@@ -109,11 +93,7 @@ export async function detectChanged(rootDir: string, baseArg: string | undefined
 			throw new DunError("git", `--affected: unknown revision "${baseArg}".`);
 		}
 		base = baseArg;
-		diffArgs = [
-			"diff",
-			"--name-only",
-			`${baseArg}...HEAD`,
-		];
+		diffArgs = ["diff", "--name-only", `${baseArg}...HEAD`];
 	} else {
 		// In GitHub Actions the event says what to compare against: the PR base
 		// branch, or the previous tip for a push. A missing rev there means a
@@ -127,12 +107,7 @@ export async function detectChanged(rootDir: string, baseArg: string | undefined
 				);
 			}
 			base = `${gh.commit.slice(0, 12)} (previous push)`;
-			diffArgs = [
-				"diff",
-				"--name-only",
-				gh.commit,
-				"HEAD",
-			];
+			diffArgs = ["diff", "--name-only", gh.commit, "HEAD"];
 		}
 		if (gh !== undefined && "branch" in gh && !(await revExists(gh.branch, rootDir))) {
 			throw new DunError(
@@ -141,64 +116,29 @@ export async function detectChanged(rootDir: string, baseArg: string | undefined
 			);
 		}
 		// origin's default branch -> origin/main -> origin/master -> HEAD~1.
-		const sym = await git(
-			[
-				"symbolic-ref",
-				"--quiet",
-				"refs/remotes/origin/HEAD",
-			],
-			rootDir,
-		);
+		const sym = await git(["symbolic-ref", "--quiet", "refs/remotes/origin/HEAD"], rootDir);
 		const candidates =
 			gh !== undefined && "branch" in gh
-				? [
-						gh.branch,
-					]
+				? [gh.branch]
 				: sym.ok
-					? [
-							sym.stdout.replace("refs/remotes/", ""),
-						]
-					: [
-							"origin/main",
-							"origin/master",
-						];
+					? [sym.stdout.replace("refs/remotes/", "")]
+					: ["origin/main", "origin/master"];
 		for (const candidate of diffArgs === undefined ? candidates : []) {
 			if (await revExists(candidate, rootDir)) {
-				const mergeBase = await git(
-					[
-						"merge-base",
-						candidate,
-						"HEAD",
-					],
-					rootDir,
-				);
+				const mergeBase = await git(["merge-base", candidate, "HEAD"], rootDir);
 				if (mergeBase.ok) {
 					base = `${candidate} (merge-base ${mergeBase.stdout.slice(0, 12)})`;
-					diffArgs = [
-						"diff",
-						"--name-only",
-						mergeBase.stdout,
-						"HEAD",
-					];
+					diffArgs = ["diff", "--name-only", mergeBase.stdout, "HEAD"];
 					break;
 				}
 			}
 		}
 		if (diffArgs === undefined && (await revExists("HEAD~1", rootDir))) {
 			base = "HEAD~1";
-			diffArgs = [
-				"diff",
-				"--name-only",
-				"HEAD~1",
-				"HEAD",
-			];
+			diffArgs = ["diff", "--name-only", "HEAD~1", "HEAD"];
 		}
 		if (diffArgs === undefined) {
-			return {
-				base: "(none)",
-				files: new Set(),
-				everything: true,
-			};
+			return { base: "(none)", files: new Set(), everything: true };
 		}
 	}
 
@@ -217,17 +157,7 @@ export async function detectChanged(rootDir: string, baseArg: string | undefined
 	};
 	collect(await git(diffArgs, rootDir), `git ${diffArgs.join(" ")}`);
 	// Working tree (staged + unstaged) and untracked files also count.
-	collect(
-		await git(
-			[
-				"diff",
-				"--name-only",
-				"HEAD",
-			],
-			rootDir,
-		),
-		"git diff --name-only HEAD",
-	);
+	collect(await git(["diff", "--name-only", "HEAD"], rootDir), "git diff --name-only HEAD");
 	collect(
 		await git(
 			[
@@ -244,11 +174,7 @@ export async function detectChanged(rootDir: string, baseArg: string | undefined
 		"git ls-files --others",
 	);
 
-	return {
-		base: base as string,
-		files,
-		everything: false,
-	};
+	return { base: base as string, files, everything: false };
 }
 
 function underDir(file: string, dir: string): boolean {
@@ -269,35 +195,17 @@ export function selectAffected(
 	project: Project,
 	requested: readonly Task[],
 	changed: ChangedResult,
-): {
-	kept: Task[];
-	dropped: Task[];
-} {
+): { kept: Task[]; dropped: Task[] } {
 	if (changed.everything) {
-		return {
-			kept: [
-				...requested,
-			],
-			dropped: [],
-		};
+		return { kept: [...requested], dropped: [] };
 	}
-	const files = [
-		...changed.files,
-	];
+	const files = [...changed.files];
 
 	// Which workspace packages changed (any file under the member dir)?
 	// Dirs are canonicalized so Windows short/long path forms compare equal.
-	const members = (project.members ?? []).map((m) => ({
-		...m,
-		dir: canon(m.dir),
-	}));
+	const members = (project.members ?? []).map((m) => ({ ...m, dir: canon(m.dir) }));
 	const rootDir = canon(project.rootDir);
-	const memberByName = new Map(
-		members.map((m) => [
-			m.name,
-			m,
-		]),
-	);
+	const memberByName = new Map(members.map((m) => [m.name, m]));
 	const changedPackages = new Set<string>();
 	for (const member of members) {
 		if (files.some((file) => underDir(file, member.dir))) {
@@ -384,9 +292,7 @@ export function selectAffected(
 		}
 	}
 	const rev = dependents(project.tasks);
-	const queue = [
-		...affected,
-	];
+	const queue = [...affected];
 	while (queue.length > 0) {
 		const name = queue.pop() as string;
 		for (const dependent of rev.get(name) ?? []) {
@@ -402,8 +308,5 @@ export function selectAffected(
 	for (const task of requested) {
 		(affected.has(task.name) ? kept : dropped).push(task);
 	}
-	return {
-		kept,
-		dropped,
-	};
+	return { kept, dropped };
 }

@@ -5,6 +5,7 @@
  */
 
 import { appendFileSync, readFileSync } from "node:fs";
+
 import type { RunReport } from "~/core/report";
 import { formatMs } from "~/core/report";
 
@@ -23,21 +24,21 @@ export type GithubBase =
 	  };
 
 /** The natural base for this workflow run, from the Actions environment. */
-export function githubBase(env: Record<string, string | undefined> = process.env): GithubBase | undefined {
+export function githubBase(
+	env: Record<string, string | undefined> = process.env,
+): GithubBase | undefined {
 	if (env.GITHUB_BASE_REF !== undefined && env.GITHUB_BASE_REF !== "") {
-		return {
-			branch: `origin/${env.GITHUB_BASE_REF}`,
-		};
+		return { branch: `origin/${env.GITHUB_BASE_REF}` };
 	}
 	if (env.GITHUB_EVENT_NAME === "push" && env.GITHUB_EVENT_PATH !== undefined) {
 		try {
-			const event = JSON.parse(readFileSync(env.GITHUB_EVENT_PATH, "utf8")) as {
-				before?: unknown;
-			};
-			if (typeof event.before === "string" && /^[0-9a-f]{7,64}$/.test(event.before) && !/^0+$/.test(event.before)) {
-				return {
-					commit: event.before,
-				};
+			const event = JSON.parse(readFileSync(env.GITHUB_EVENT_PATH, "utf8")) as { before?: unknown };
+			if (
+				typeof event.before === "string" &&
+				/^[0-9a-f]{7,64}$/.test(event.before) &&
+				!/^0+$/.test(event.before)
+			) {
+				return { commit: event.before };
 			}
 		} catch {
 			// unreadable event payload — fall back to the generic detection
@@ -111,10 +112,7 @@ export function annotationsFromOutput(task: string, lines: readonly string[]): A
 		}
 		const fail = BUN_FAIL.exec(line)?.groups;
 		if (fail !== undefined) {
-			out.push({
-				title: `${task}: test failed`,
-				message: fail.name as string,
-			});
+			out.push({ title: `${task}: test failed`, message: fail.name as string });
 		}
 	}
 	return out;
@@ -146,7 +144,10 @@ export function summaryMarkdown(title: string, report: RunReport): string {
 	].join("\n");
 }
 
-export function appendStepSummary(markdown: string, env: Record<string, string | undefined> = process.env): void {
+export function appendStepSummary(
+	markdown: string,
+	env: Record<string, string | undefined> = process.env,
+): void {
 	const path = env.GITHUB_STEP_SUMMARY;
 	if (path === undefined || path === "") {
 		return;

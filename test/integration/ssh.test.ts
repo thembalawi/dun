@@ -3,6 +3,7 @@
 import { afterAll, describe, expect, test } from "bun:test";
 import { existsSync, readFileSync, rmSync } from "node:fs";
 import { dirname, join } from "node:path";
+
 import { runCli, tempProject } from "./helpers";
 
 const SSH = join(import.meta.dir, "..", "..", "src", "ssh.ts").replaceAll("\\", "/");
@@ -36,10 +37,7 @@ export default defineTasks({
 });
 
 afterAll(() => {
-	rmSync(project, {
-		recursive: true,
-		force: true,
-	});
+	rmSync(project, { recursive: true, force: true });
 });
 
 interface Call {
@@ -62,41 +60,19 @@ function socketIn(stdout: string): string {
 }
 
 function env(log: string, extra: Record<string, string> = {}): Record<string, string> {
-	return {
-		DUN_SSH: JSON.stringify([
-			process.execPath,
-			FAKE,
-		]),
-		FAKE_SSH_LOG: log,
-		...extra,
-	};
+	return { DUN_SSH: JSON.stringify([process.execPath, FAKE]), FAKE_SSH_LOG: log, ...extra };
 }
 
 describe("dun/ssh in a task", () => {
 	test("runs, uploads over stdin, and closes the shared connection at scope exit", async () => {
 		const log = join(project, "ship.jsonl");
-		const r = await runCli(
-			project,
-			[
-				"ship",
-			],
-			env(log),
-		);
+		const r = await runCli(project, ["ship"], env(log));
 		expect(r.exitCode).toBe(0);
 		expect(r.stdout).toContain("vps | target=deploy@vps.example");
 		expect(r.stdout).toContain(`vps | command=cd "$HOME"/app && echo 'it'\\''s' 'a b' c`);
 		const calls = callsIn(log);
 		expect(calls.map((call) => call.flags.includes("-O"))).toEqual(
-			process.platform === "win32"
-				? [
-						false,
-						false,
-					]
-				: [
-						false,
-						false,
-						true,
-					],
+			process.platform === "win32" ? [false, false] : [false, false, true],
 		);
 		expect(calls[1]?.stdin).toBe("TOKEN=abc\n");
 		expect(calls[1]?.command).not.toContain("TOKEN");
@@ -114,15 +90,7 @@ describe("dun/ssh in a task", () => {
 		async () => {
 			const log = join(project, "hang.jsonl");
 			const started = Date.now();
-			const r = await runCli(
-				project,
-				[
-					"hang",
-				],
-				env(log, {
-					FAKE_SSH_SLEEP: "30000",
-				}),
-			);
+			const r = await runCli(project, ["hang"], env(log, { FAKE_SSH_SLEEP: "30000" }));
 			expect(r.exitCode).not.toBe(0);
 			expect(Date.now() - started).toBeLessThan(15_000);
 			const calls = callsIn(log);

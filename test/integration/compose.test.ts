@@ -3,6 +3,7 @@
 import { afterAll, describe, expect, test } from "bun:test";
 import { readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
+
 import { runCli, tempProject } from "./helpers";
 
 const COMPOSE = join(import.meta.dir, "..", "..", "src", "compose.ts").replaceAll("\\", "/");
@@ -30,10 +31,7 @@ export default defineTasks(
 });
 
 afterAll(() => {
-	rmSync(project, {
-		recursive: true,
-		force: true,
-	});
+	rmSync(project, { recursive: true, force: true });
 });
 
 interface DockerCall {
@@ -49,52 +47,18 @@ function callsIn(log: string): DockerCall[] {
 }
 
 function env(log: string, extra: Record<string, string> = {}): Record<string, string> {
-	return {
-		DUN_DOCKER: JSON.stringify([
-			process.execPath,
-			FAKE,
-		]),
-		FAKE_DOCKER_LOG: log,
-		...extra,
-	};
+	return { DUN_DOCKER: JSON.stringify([process.execPath, FAKE]), FAKE_DOCKER_LOG: log, ...extra };
 }
 
 describe("dun/compose in a project", () => {
 	test("the spread tasks run docker compose for the active mode", async () => {
 		const log = join(project, "tasks.jsonl");
-		const up = await runCli(
-			project,
-			[
-				"up",
-				"web",
-			],
-			env(log),
-		);
+		const up = await runCli(project, ["up", "web"], env(log));
 		expect(up.exitCode).toBe(0);
-		const logs = await runCli(
-			project,
-			[
-				"logs",
-				"web",
-				"-f",
-				"--mode",
-				"prod",
-			],
-			env(log),
-		);
+		const logs = await runCli(project, ["logs", "web", "-f", "--mode", "prod"], env(log));
 		expect(logs.exitCode).toBe(0);
 		expect(callsIn(log).map((call) => call.argv)).toEqual([
-			[
-				"compose",
-				"-f",
-				"docker-compose.dev.yml",
-				"-p",
-				"stack",
-				"up",
-				"-d",
-				"--wait",
-				"web",
-			],
+			["compose", "-f", "docker-compose.dev.yml", "-p", "stack", "up", "-d", "--wait", "web"],
 			[
 				"compose",
 				"-f",
@@ -111,15 +75,7 @@ describe("dun/compose in a project", () => {
 
 	test("runCompose with stdin and a mode override; a failure names the command", async () => {
 		const log = join(project, "seed.jsonl");
-		const ok = await runCli(
-			project,
-			[
-				"seed",
-			],
-			env(log, {
-				FAKE_DOCKER_STDIN: "1",
-			}),
-		);
+		const ok = await runCli(project, ["seed"], env(log, { FAKE_DOCKER_STDIN: "1" }));
 		expect(ok.exitCode).toBe(0);
 		const [call] = callsIn(log);
 		expect(call?.argv).toEqual([
@@ -133,15 +89,7 @@ describe("dun/compose in a project", () => {
 			"migrate",
 		]);
 		expect(call?.stdin).toBe("rows");
-		const failed = await runCli(
-			project,
-			[
-				"ps",
-			],
-			env(log, {
-				FAKE_EXIT: "2",
-			}),
-		);
+		const failed = await runCli(project, ["ps"], env(log, { FAKE_EXIT: "2" }));
 		expect(failed.exitCode).toBe(1);
 		expect(failed.stdout + failed.stderr).toContain("docker compose ps exited with code 2");
 	});

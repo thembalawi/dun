@@ -7,25 +7,19 @@ export default defineTasks({
 		},
 	},
 	boom: {
-		deps: [
-			"ok",
-		],
+		deps: ["ok"],
 		run: async () => {
 			throw new Error("kaboom");
 		},
 	},
 	downstream: {
-		deps: [
-			"boom",
-		],
+		deps: ["boom"],
 		run: async () => {
 			console.log("downstream should never run");
 		},
 	},
 	slow: {
-		deps: [
-			"ok",
-		],
+		deps: ["ok"],
 		run: async ({ signal }) => {
 			console.log("slow started");
 			const rounds = process.env.DUN_TEST_FAST_SLOW === "1" ? 3 : 100;
@@ -39,10 +33,5 @@ export default defineTasks({
 			console.log("slow finished");
 		},
 	},
-	all: {
-		deps: [
-			"downstream",
-			"slow",
-		],
-	},
+	all: { deps: ["downstream", "slow"] },
 });

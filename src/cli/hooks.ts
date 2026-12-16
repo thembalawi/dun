@@ -7,25 +7,29 @@
  */
 
 import { relative } from "node:path";
+
 import { loadProjectFromCwd } from "~/cli/load";
 import type { Command, GlobalFlags } from "~/cli/parse";
 import { runCommand } from "~/cli/run";
 import { DunError, EXIT } from "~/core/errors";
-import { fullyStagedFiles, installedHooks, installHooks, restage, uninstallHooks } from "~/core/hookfiles";
+import {
+	fullyStagedFiles,
+	installedHooks,
+	installHooks,
+	restage,
+	uninstallHooks,
+} from "~/core/hookfiles";
 import { dim, green, stderrLine, yellow } from "~/core/logger";
 
-type HooksCommand = Extract<
-	Command,
-	{
-		kind: "hooks";
-	}
->;
+type HooksCommand = Extract<Command, { kind: "hooks" }>;
 
 export async function hooksCommand(command: HooksCommand, flags: GlobalFlags): Promise<number> {
 	if (command.action === "uninstall") {
 		const { removed, restored } = await uninstallHooks(process.cwd());
 		console.log(
-			removed.length > 0 ? `${green("✓")} removed ${removed.join(", ")}` : dim("no dun hooks were installed"),
+			removed.length > 0
+				? `${green("✓")} removed ${removed.join(", ")}`
+				: dim("no dun hooks were installed"),
 		);
 		for (const hook of restored) {
 			console.log(dim(`  put back your old ${hook} from ${hook}.pre-dun`));
@@ -34,19 +38,24 @@ export async function hooksCommand(command: HooksCommand, flags: GlobalFlags): P
 	}
 
 	const project = await loadProjectFromCwd();
-	const declared = [
-		...project.hooks.keys(),
-	];
+	const declared = [...project.hooks.keys()];
 
 	if (command.action === "install") {
 		if (declared.length === 0) {
-			throw new DunError("usage", 'No hooks declared — add defineTasks(tasks, { hooks: { "pre-commit": ... } }).');
+			throw new DunError(
+				"usage",
+				'No hooks declared — add defineTasks(tasks, { hooks: { "pre-commit": ... } }).',
+			);
 		}
 		const result = await installHooks(project.rootDir, declared);
 		const where = relative(process.cwd(), result.dir).replaceAll("\\", "/") || ".";
 		console.log(`${green("✓")} installed ${result.installed.join(", ")} ${dim(`in ${where}`)}`);
 		if (result.hooksPath !== undefined) {
-			console.log(dim(`  core.hooksPath is "${result.hooksPath}": the hooks went there, git config is unchanged`));
+			console.log(
+				dim(
+					`  core.hooksPath is "${result.hooksPath}": the hooks went there, git config is unchanged`,
+				),
+			);
 		}
 		for (const hook of result.backedUp) {
 			console.log(
@@ -66,13 +75,11 @@ export async function hooksCommand(command: HooksCommand, flags: GlobalFlags): P
 			const spec = project.hooks.get(hook);
 			const task = spec === undefined ? undefined : project.tasks.get(spec.task);
 			const state = installed.get(hook) === true ? green("installed") : yellow("not installed");
-			console.log(`  ${hook.padEnd(20)} ${state}  ${dim(task?.desc ?? "")}${spec?.restage ? dim(" (restage)") : ""}`);
+			console.log(
+				`  ${hook.padEnd(20)} ${state}  ${dim(task?.desc ?? "")}${spec?.restage ? dim(" (restage)") : ""}`,
+			);
 		}
-		if (
-			[
-				...installed.values(),
-			].some((ok) => !ok)
-		) {
+		if ([...installed.values()].some((ok) => !ok)) {
 			console.log(dim('\nrun "dun hooks install" to install them'));
 		}
 		return EXIT.ok;
@@ -88,19 +95,9 @@ export async function hooksCommand(command: HooksCommand, flags: GlobalFlags): P
 	}
 	const before = spec.restage ? await fullyStagedFiles(project.rootDir) : [];
 	const code = await runCommand(
-		{
-			kind: "run",
-			tasks: [
-				spec.task,
-			],
-			taskArgv: [],
-			rest: command.rest,
-		},
+		{ kind: "run", tasks: [spec.task], taskArgv: [], rest: command.rest },
 		flags,
-		{
-			via: "hook",
-			hook,
-		},
+		{ via: "hook", hook },
 	);
 	if (spec.restage) {
 		const added = await restage(project.rootDir, before);

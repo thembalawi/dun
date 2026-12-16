@@ -32,10 +32,7 @@ interface ExplainedTask {
 	verdict: Verdict;
 	diagnosis: CacheDiagnosis | undefined;
 	envValid: boolean | undefined;
-	inputMatches: {
-		glob: string;
-		matches: number;
-	}[];
+	inputMatches: { glob: string; matches: number }[];
 	outputsPresent: boolean | undefined;
 }
 
@@ -43,19 +40,11 @@ export async function explainCommand(taskName: string, flags: GlobalFlags): Prom
 	const loaded = await loadProjectFromCwd(flags.filter);
 	const mode = resolveMode(loaded, flags.mode);
 	const { envFor } = prepareEnv(loaded, mode);
-	const conditioned: Project = {
-		...loaded,
-		tasks: applyConditions(loaded.tasks, process.env),
-	};
+	const conditioned: Project = { ...loaded, tasks: applyConditions(loaded.tasks, process.env) };
 	const target = resolveSingleTask(conditioned, taskName);
 
-	const subset = subgraphFor(conditioned.tasks, [
-		target.name,
-	]);
-	const project: Project = {
-		...conditioned,
-		tasks: applySteps(conditioned.tasks, subset),
-	};
+	const subset = subgraphFor(conditioned.tasks, [target.name]);
+	const project: Project = { ...conditioned, tasks: applySteps(conditioned.tasks, subset) };
 	const order = topoOrder(project.tasks, subset);
 	const planned = order.map((name) => project.tasks.get(name) as Task);
 
@@ -94,23 +83,10 @@ export async function explainCommand(taskName: string, flags: GlobalFlags): Prom
 		const inputMatches: ExplainedTask["inputMatches"] = [];
 		for (const glob of task.inputs) {
 			if (glob.startsWith("!")) {
-				inputMatches.push({
-					glob,
-					matches: -1,
-				});
+				inputMatches.push({ glob, matches: -1 });
 				continue;
 			}
-			inputMatches.push({
-				glob,
-				matches: (
-					await expand(
-						[
-							glob,
-						],
-						task.cwd,
-					)
-				).length,
-			});
+			inputMatches.push({ glob, matches: (await expand([glob], task.cwd)).length });
 		}
 		explained.push({
 			task,
@@ -118,37 +94,31 @@ export async function explainCommand(taskName: string, flags: GlobalFlags): Prom
 			diagnosis: cacheable(task) ? diagnosis : undefined,
 			envValid: envCheck === undefined ? undefined : envCheck.issues.length === 0,
 			inputMatches,
-			outputsPresent: task.outputs.length > 0 ? await allPatternsMatchSomething(task.outputs, task.cwd) : undefined,
+			outputsPresent:
+				task.outputs.length > 0
+					? await allPatternsMatchSomething(task.outputs, task.cwd)
+					: undefined,
 		});
 	}
 
 	const profile = chooseProfile(project.tasks, order, planned, flags);
 	const concurrency =
-		profile === "foreground" ? 1 : (flags.concurrency ?? Math.max(1, navigator.hardwareConcurrency ?? 4));
+		profile === "foreground"
+			? 1
+			: (flags.concurrency ?? Math.max(1, navigator.hardwareConcurrency ?? 4));
 
 	if (flags.json) {
 		console.log(
 			JSON.stringify(
 				{
 					task: target.name,
-					...(mode !== ""
-						? {
-								mode,
-							}
-						: {}),
-					profile: {
-						name: profile,
-						concurrency,
-					},
+					...(mode !== "" ? { mode } : {}),
+					profile: { name: profile, concurrency },
 					plan: order,
 					tasks: explained.map((e) => ({
 						name: e.task.name,
 						deps: e.task.deps.filter((dep) => subset.has(dep)),
-						...(inactiveDeps(e.task).length > 0
-							? {
-									inactiveDeps: inactiveDeps(e.task),
-								}
-							: {}),
+						...(inactiveDeps(e.task).length > 0 ? { inactiveDeps: inactiveDeps(e.task) } : {}),
 						persistent: e.task.persistent,
 						cacheable: cacheable(e.task),
 						verdict: e.verdict,
@@ -158,42 +128,15 @@ export async function explainCommand(taskName: string, flags: GlobalFlags): Prom
 									fingerprint: e.diagnosis.fingerprint,
 								}
 							: {}),
-						inputs: e.inputMatches.map((m) =>
-							m.matches === -1
-								? {
-										glob: m.glob,
-									}
-								: m,
-						),
+						inputs: e.inputMatches.map((m) => (m.matches === -1 ? { glob: m.glob } : m)),
 						...(e.outputsPresent !== undefined
-							? {
-									outputs: {
-										patterns: e.task.outputs,
-										present: e.outputsPresent,
-									},
-								}
+							? { outputs: { patterns: e.task.outputs, present: e.outputsPresent } }
 							: {}),
 						envSchema: e.task.env !== undefined,
-						...(e.envValid !== undefined
-							? {
-									envValid: e.envValid,
-								}
-							: {}),
-						...(e.task.ready !== undefined
-							? {
-									ready: e.task.ready,
-								}
-							: {}),
-						...(e.task.retry !== undefined
-							? {
-									retry: e.task.retry,
-								}
-							: {}),
-						...(e.task.timeoutMs !== undefined
-							? {
-									timeoutMs: e.task.timeoutMs,
-								}
-							: {}),
+						...(e.envValid !== undefined ? { envValid: e.envValid } : {}),
+						...(e.task.ready !== undefined ? { ready: e.task.ready } : {}),
+						...(e.task.retry !== undefined ? { retry: e.task.retry } : {}),
+						...(e.task.timeoutMs !== undefined ? { timeoutMs: e.task.timeoutMs } : {}),
 					})),
 				},
 				null,
@@ -205,8 +148,12 @@ export async function explainCommand(taskName: string, flags: GlobalFlags): Prom
 
 	// Human rendering.
 	const lines: string[] = [];
-	lines.push(`${bold(target.name)}${target.desc !== undefined ? ` ${dim(`— ${target.desc}`)}` : ""}`);
-	lines.push(dim(`profile: ${profileText(profile, concurrency)}${mode !== "" ? ` · mode ${mode}` : ""}`));
+	lines.push(
+		`${bold(target.name)}${target.desc !== undefined ? ` ${dim(`— ${target.desc}`)}` : ""}`,
+	);
+	lines.push(
+		dim(`profile: ${profileText(profile, concurrency)}${mode !== "" ? ` · mode ${mode}` : ""}`),
+	);
 	lines.push("");
 	lines.push(dim("plan (dependencies first):"));
 	for (const e of explained) {
@@ -290,7 +237,9 @@ function renderDetails(e: ExplainedTask, subset: ReadonlySet<string>): string[] 
 	if (e.inputMatches.length > 0) {
 		lines.push(
 			`inputs:   ${e.inputMatches
-				.map((m) => (m.matches === -1 ? m.glob : `${m.glob} (${m.matches} file${m.matches === 1 ? "" : "s"})`))
+				.map((m) =>
+					m.matches === -1 ? m.glob : `${m.glob} (${m.matches} file${m.matches === 1 ? "" : "s"})`,
+				)
 				.join(", ")}`,
 		);
 	}
@@ -304,13 +253,17 @@ function renderDetails(e: ExplainedTask, subset: ReadonlySet<string>): string[] 
 	);
 	const argNames = Object.keys(task.args);
 	if (argNames.length > 0) {
-		lines.push(`args:     ${argNames.map((a) => `--${a}`).join(", ")} ${dim("(defaults assumed)")}`);
+		lines.push(
+			`args:     ${argNames.map((a) => `--${a}`).join(", ")} ${dim("(defaults assumed)")}`,
+		);
 	}
 	if (task.ready !== undefined) {
 		lines.push(`ready:    ${describeProbe(task.ready)}`);
 	}
 	if (task.retry !== undefined) {
-		lines.push(`retry:    up to ${task.retry.attempts} attempts (${task.retry.backoff}, ${task.retry.delayMs}ms)`);
+		lines.push(
+			`retry:    up to ${task.retry.attempts} attempts (${task.retry.backoff}, ${task.retry.delayMs}ms)`,
+		);
 	}
 	if (task.timeoutMs !== undefined) {
 		lines.push(`timeout:  ${task.timeoutMs}ms per attempt`);

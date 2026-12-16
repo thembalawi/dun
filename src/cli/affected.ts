@@ -13,40 +13,23 @@ import { detectChanged, selectAffected } from "~/core/gitaffected";
 import { outputKey, writeGithubOutputs } from "~/core/github";
 import { dim, stderrLine, yellow } from "~/core/logger";
 
-type AffectedCommand = Extract<
-	Command,
-	{
-		kind: "affected";
-	}
->;
+type AffectedCommand = Extract<Command, { kind: "affected" }>;
 
-export async function affectedCommand(command: AffectedCommand, flags: GlobalFlags): Promise<number> {
+export async function affectedCommand(
+	command: AffectedCommand,
+	flags: GlobalFlags,
+): Promise<number> {
 	const project = await loadProjectFromCwd(flags.filter);
 	const changed = await detectChanged(project.rootDir, command.base);
 	const answers: Record<string, boolean> = {};
 	for (const name of command.tasks) {
 		// A bare name may fan out over workspace members: affected if any is.
-		const { kept } = selectAffected(
-			project,
-			resolveRequested(project, [
-				name,
-			]),
-			changed,
-		);
+		const { kept } = selectAffected(project, resolveRequested(project, [name]), changed);
 		answers[name] = kept.length > 0;
 	}
 
 	if (flags.json) {
-		console.log(
-			JSON.stringify(
-				{
-					base: changed.base,
-					affected: answers,
-				},
-				null,
-				2,
-			),
-		);
+		console.log(JSON.stringify({ base: changed.base, affected: answers }, null, 2));
 	} else {
 		stderrLine(dim(`compared with ${changed.base}`));
 		for (const [name, value] of Object.entries(answers)) {
@@ -57,14 +40,13 @@ export async function affectedCommand(command: AffectedCommand, flags: GlobalFla
 	if (command.githubOutput) {
 		const written = writeGithubOutputs(
 			Object.fromEntries(
-				Object.entries(answers).map(([name, value]) => [
-					outputKey(name),
-					String(value),
-				]),
+				Object.entries(answers).map(([name, value]) => [outputKey(name), String(value)]),
 			),
 		);
 		if (!written) {
-			stderrLine(yellow("--github-output: $GITHUB_OUTPUT is not set (not running in GitHub Actions)"));
+			stderrLine(
+				yellow("--github-output: $GITHUB_OUTPUT is not set (not running in GitHub Actions)"),
+			);
 		}
 	}
 	return EXIT.ok;

@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { cpSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+
 import { cliEnv } from "./helpers";
 
 const REPO = join(import.meta.dir, "..", "..");
@@ -11,9 +12,7 @@ const INDEX = join(REPO, "src", "index.ts").replaceAll("\\", "/");
 
 async function makeDir(): Promise<string> {
 	const dir = mkdtempSync(join(tmpdir(), "dun-watch-"));
-	cpSync(FIXTURE, dir, {
-		recursive: true,
-	});
+	cpSync(FIXTURE, dir, { recursive: true });
 	const doTs = join(dir, "do.ts");
 	writeFileSync(doTs, (await Bun.file(doTs).text()).replace("../../../src/index", INDEX));
 	return dir;
@@ -27,25 +26,12 @@ interface WatchSession {
 }
 
 function startWatch(dir: string, args: string[], env?: Record<string, string>): WatchSession {
-	const proc = Bun.spawn(
-		[
-			process.execPath,
-			CLI,
-			"--color=never",
-			"--watch",
-			...args,
-		],
-		{
-			cwd: dir,
-			stdout: "pipe",
-			stderr: "pipe",
-			env: {
-				...cliEnv(),
-				NO_COLOR: "1",
-				...env,
-			},
-		},
-	);
+	const proc = Bun.spawn([process.execPath, CLI, "--color=never", "--watch", ...args], {
+		cwd: dir,
+		stdout: "pipe",
+		stderr: "pipe",
+		env: { ...cliEnv(), NO_COLOR: "1", ...env },
+	});
 	let out = "";
 	const collect = async (stream: ReadableStream<Uint8Array>): Promise<void> => {
 		for await (const chunk of stream) {
@@ -76,9 +62,7 @@ function startWatch(dir: string, args: string[], env?: Record<string, string>): 
 describe("watch mode", () => {
 	test("file change re-runs the affected task and its dependents", async () => {
 		const dir = await makeDir();
-		const session = startWatch(dir, [
-			"report",
-		]);
+		const session = startWatch(dir, ["report"]);
 		try {
 			await session.waitFor("watching", 20_000);
 			await Bun.sleep(300);
@@ -104,15 +88,7 @@ describe("watch mode", () => {
 
 	test("poll fallback backend re-runs too", async () => {
 		const dir = await makeDir();
-		const session = startWatch(
-			dir,
-			[
-				"build",
-			],
-			{
-				DUN_WATCH_POLL: "1",
-			},
-		);
+		const session = startWatch(dir, ["build"], { DUN_WATCH_POLL: "1" });
 		try {
 			await session.waitFor("watching", 20_000);
 			await Bun.sleep(700); // let the poller prime
@@ -125,9 +101,7 @@ describe("watch mode", () => {
 
 	test("service restarts when its watch globs match", async () => {
 		const dir = await makeDir();
-		const session = startWatch(dir, [
-			"server",
-		]);
+		const session = startWatch(dir, ["server"]);
 		try {
 			await session.waitFor("SERVER up pid=", 20_000);
 			const firstPid = /SERVER up pid=(\d+)/.exec(session.output())?.[1];
@@ -137,9 +111,7 @@ describe("watch mode", () => {
 			await session.waitFor("SERVER stopping", 20_000);
 			const deadline = Date.now() + 20_000;
 			for (;;) {
-				const pids = [
-					...session.output().matchAll(/SERVER up pid=(\d+)/g),
-				].map((m) => m[1]);
+				const pids = [...session.output().matchAll(/SERVER up pid=(\d+)/g)].map((m) => m[1]);
 				if (pids.length >= 2 && pids.at(-1) !== firstPid) {
 					break;
 				}
@@ -158,9 +130,7 @@ describe("watch mode", () => {
 		"SIGTERM stops watch mode and the services it started",
 		async () => {
 			const dir = await makeDir();
-			const session = startWatch(dir, [
-				"server",
-			]);
+			const session = startWatch(dir, ["server"]);
 			let servicePid = 0;
 			try {
 				await session.waitFor("SERVER up pid=", 20_000);

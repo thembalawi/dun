@@ -74,14 +74,8 @@ export interface UsageReport {
 	trackedSince?: number;
 	/** Every task, most runs first; never-run tasks last, by name. */
 	tasks: TaskUsage[];
-	modes: {
-		name: string;
-		runs: number;
-	}[];
-	hooks: {
-		name: string;
-		runs: number;
-	}[];
+	modes: { name: string; runs: number }[];
+	hooks: { name: string; runs: number }[];
 }
 
 function bump(map: Map<string, number>, key: string, by = 1): void {
@@ -99,13 +93,7 @@ export function analyzeUsage(input: UsageInput): UsageReport {
 	const dep = new Map<string, number>();
 	const last = new Map<string, number>();
 	const fails = new Map<string, number>();
-	const time = new Map<
-		string,
-		{
-			total: number;
-			count: number;
-		}
-	>();
+	const time = new Map<string, { total: number; count: number }>();
 	/** Start times of runs that asked for one task on its own (the only runs that record flags). */
 	const alone = new Map<string, number[]>();
 	const given = new Map<string, Map<string, number>>();
@@ -143,10 +131,7 @@ export function analyzeUsage(input: UsageInput): UsageReport {
 		}
 		if (start.tasks.length === 1 && start.via !== "hook" && start.via !== "nested") {
 			const name = start.tasks[0] as string;
-			alone.set(name, [
-				...(alone.get(name) ?? []),
-				start.t,
-			]);
+			alone.set(name, [...(alone.get(name) ?? []), start.t]);
 			let counts = given.get(name);
 			if (counts === undefined) {
 				counts = new Map();
@@ -169,10 +154,7 @@ export function analyzeUsage(input: UsageInput): UsageReport {
 		}
 		const end = input.ends.get(start.id);
 		for (const [name, ms] of Object.entries(end?.ms ?? {})) {
-			const entry = time.get(name) ?? {
-				total: 0,
-				count: 0,
-			};
+			const entry = time.get(name) ?? { total: 0, count: 0 };
 			entry.total += ms;
 			entry.count++;
 			time.set(name, entry);
@@ -206,73 +188,37 @@ export function analyzeUsage(input: UsageInput): UsageReport {
 		tasks.push({
 			name: task.name,
 			kind: task.kind,
-			...(task.group !== undefined
-				? {
-						group: task.group,
-					}
-				: {}),
-			...(task.desc !== undefined
-				? {
-						desc: task.desc,
-					}
-				: {}),
+			...(task.group !== undefined ? { group: task.group } : {}),
+			...(task.desc !== undefined ? { desc: task.desc } : {}),
 			runs: count,
 			you: you.get(task.name) ?? 0,
 			agent: agent.get(task.name) ?? 0,
 			hook: hook.get(task.name) ?? 0,
 			dep: dep.get(task.name) ?? 0,
 			neverRun: count === 0,
-			...(last.has(task.name)
-				? {
-						last: last.get(task.name),
-					}
-				: {}),
+			...(last.has(task.name) ? { last: last.get(task.name) } : {}),
 			...(timing !== undefined && timing.count > 0
-				? {
-						avgMs: Math.round(timing.total / timing.count),
-					}
+				? { avgMs: Math.round(timing.total / timing.count) }
 				: {}),
 			fails: fails.get(task.name) ?? 0,
 			service: task.persistent,
-			...(firstSeen !== undefined
-				? {
-						firstSeen,
-					}
-				: {}),
+			...(firstSeen !== undefined ? { firstSeen } : {}),
 			flags,
 		});
 	}
-	tasks.sort((a, b) => b.runs - a.runs || (b.last ?? 0) - (a.last ?? 0) || a.name.localeCompare(b.name));
+	tasks.sort(
+		(a, b) => b.runs - a.runs || (b.last ?? 0) - (a.last ?? 0) || a.name.localeCompare(b.name),
+	);
 
 	const seenTimes = Object.values(input.seen);
 	return {
-		...(since !== undefined
-			? {
-					since,
-				}
-			: {}),
+		...(since !== undefined ? { since } : {}),
 		now: input.now,
 		runs: starts.length,
-		...(starts.length > 0
-			? {
-					firstRun: Math.min(...starts.map((s) => s.t)),
-				}
-			: {}),
-		...(seenTimes.length > 0
-			? {
-					trackedSince: Math.min(...seenTimes),
-				}
-			: {}),
+		...(starts.length > 0 ? { firstRun: Math.min(...starts.map((s) => s.t)) } : {}),
+		...(seenTimes.length > 0 ? { trackedSince: Math.min(...seenTimes) } : {}),
 		tasks,
-		modes: project.modes.map((name) => ({
-			name,
-			runs: modeRuns.get(name) ?? 0,
-		})),
-		hooks: [
-			...project.hooks.keys(),
-		].map((name) => ({
-			name,
-			runs: hookRuns.get(name) ?? 0,
-		})),
+		modes: project.modes.map((name) => ({ name, runs: modeRuns.get(name) ?? 0 })),
+		hooks: [...project.hooks.keys()].map((name) => ({ name, runs: hookRuns.get(name) ?? 0 })),
 	};
 }

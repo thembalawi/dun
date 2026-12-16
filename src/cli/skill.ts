@@ -10,9 +10,19 @@
  * else may hold someone's edits, so install refuses unless `force` is set.
  */
 
-import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import {
+	cpSync,
+	existsSync,
+	mkdirSync,
+	readdirSync,
+	readFileSync,
+	rmSync,
+	statSync,
+	writeFileSync,
+} from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join, relative, resolve } from "node:path";
+
 import { loadProjectFromCwd } from "~/cli/load";
 import { DunError, EXIT } from "~/core/errors";
 import { dim, green } from "~/core/logger";
@@ -51,8 +61,11 @@ function sameTree(source: string, target: string): boolean {
 		const a = filesUnder(source);
 		const b = filesUnder(target).filter((rel) => rel !== SKILL_MARKER);
 		return (
-			a.length === b.length
-			&& a.every((rel, i) => rel === b[i] && readFileSync(join(source, rel)).equals(readFileSync(join(target, rel))))
+			a.length === b.length &&
+			a.every(
+				(rel, i) =>
+					rel === b[i] && readFileSync(join(source, rel)).equals(readFileSync(join(target, rel))),
+			)
 		);
 	} catch {
 		return false;
@@ -77,7 +90,9 @@ export async function skillCommand(
 		console.log(source);
 		return EXIT.ok;
 	}
-	const base = global ? homedir() : ((await loadProjectFromCwd().catch(() => undefined))?.rootDir ?? process.cwd());
+	const base = global
+		? homedir()
+		: ((await loadProjectFromCwd().catch(() => undefined))?.rootDir ?? process.cwd());
 	const target = join(base, ".claude", "skills", "dun");
 	const shown = (global ? target : relative(process.cwd(), target) || target).replaceAll("\\", "/");
 	if (options.force !== true && !replaceable(source, target)) {
@@ -86,16 +101,9 @@ export async function skillCommand(
 			`${shown} already exists and was not installed by dun — it may hold your own edits. Move it away, or re-run with --force to replace it.`,
 		);
 	}
-	rmSync(target, {
-		recursive: true,
-		force: true,
-	});
-	mkdirSync(dirname(target), {
-		recursive: true,
-	});
-	cpSync(source, target, {
-		recursive: true,
-	});
+	rmSync(target, { recursive: true, force: true });
+	mkdirSync(dirname(target), { recursive: true });
+	cpSync(source, target, { recursive: true });
 	writeFileSync(
 		join(target, SKILL_MARKER),
 		"Installed by dun skill install. dun replaces this folder on the next install; delete this file to keep your edits.\n",

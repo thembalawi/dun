@@ -19,8 +19,17 @@
  * deleted restores them instead of re-running, and replays the log.
  */
 
-import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import {
+	copyFileSync,
+	existsSync,
+	mkdirSync,
+	readFileSync,
+	rmSync,
+	statSync,
+	writeFileSync,
+} from "node:fs";
 import { dirname, join } from "node:path";
+
 import { layerEnvFiles, type ResolvedEnv, resolveEnv } from "~/core/envresolve";
 import { allPatternsMatchSomething, expand, expandOnDisk } from "~/core/globs";
 import { ENV_PREFIX, STATE_DIR } from "~/core/identity";
@@ -92,15 +101,9 @@ export interface CacheDecision {
  * names only, so `explain --json` can be shared without leaking a secret.
  */
 export type MissReason =
-	| {
-			kind: "no-manifest";
-	  }
-	| {
-			kind: "forced";
-	  }
-	| {
-			kind: "def-changed";
-	  }
+	| { kind: "no-manifest" }
+	| { kind: "forced" }
+	| { kind: "def-changed" }
 	| {
 			kind: "mode-changed";
 			/** Mode of the cached run ("" when the project declares none). */
@@ -112,27 +115,12 @@ export type MissReason =
 			/** Names of the env keys whose value changed, when the manifest records them per key. */
 			keys?: readonly string[];
 	  }
-	| {
-			kind: "args-changed";
-	  }
-	| {
-			kind: "rest-changed";
-	  }
-	| {
-			kind: "deps-changed";
-	  }
-	| {
-			kind: "dep-outputs-changed";
-	  }
-	| {
-			kind: "inputs-changed";
-			added: string[];
-			removed: string[];
-			modified: string[];
-	  }
-	| {
-			kind: "outputs-missing";
-	  };
+	| { kind: "args-changed" }
+	| { kind: "rest-changed" }
+	| { kind: "deps-changed" }
+	| { kind: "dep-outputs-changed" }
+	| { kind: "inputs-changed"; added: string[]; removed: string[]; modified: string[] }
+	| { kind: "outputs-missing" };
 
 export interface CacheDiagnosis extends CacheDecision {
 	reasons: MissReason[];
@@ -157,9 +145,7 @@ function cacheDir(rootDir: string): string {
  */
 export function ensureStateDir(rootDir: string, sub?: string): string {
 	const state = join(rootDir, STATE_DIR);
-	mkdirSync(state, {
-		recursive: true,
-	});
+	mkdirSync(state, { recursive: true });
 	const ignore = join(state, ".gitignore");
 	if (!existsSync(ignore)) {
 		writeFileSync(ignore, "*\n");
@@ -168,9 +154,7 @@ export function ensureStateDir(rootDir: string, sub?: string): string {
 		return state;
 	}
 	const dir = join(state, sub);
-	mkdirSync(dir, {
-		recursive: true,
-	});
+	mkdirSync(dir, { recursive: true });
 	return dir;
 }
 
@@ -183,7 +167,11 @@ function storeDir(rootDir: string, taskName: string): string {
 }
 
 /** Whether every stored output file is still in the store. */
-function storeComplete(rootDir: string, task: Task, stored: readonly string[] | undefined): boolean {
+function storeComplete(
+	rootDir: string,
+	task: Task,
+	stored: readonly string[] | undefined,
+): boolean {
 	if (stored === undefined || stored.length === 0) {
 		return false;
 	}
@@ -203,9 +191,7 @@ function restoreOutputs(rootDir: string, task: Task, stored: readonly string[]):
 		}
 		for (const rel of stored) {
 			const to = join(task.cwd, rel);
-			mkdirSync(dirname(to), {
-				recursive: true,
-			});
+			mkdirSync(dirname(to), { recursive: true });
 			copyFileSync(join(dir, rel), to);
 		}
 		return true;
@@ -220,10 +206,7 @@ async function storeOutputs(rootDir: string, task: Task): Promise<string[] | und
 		return undefined;
 	}
 	const dir = storeDir(rootDir, task.name);
-	rmSync(dir, {
-		recursive: true,
-		force: true,
-	});
+	rmSync(dir, { recursive: true, force: true });
 	const files = await expandOnDisk(task.outputs, task.cwd);
 	let total = 0;
 	for (const rel of files) {
@@ -235,9 +218,7 @@ async function storeOutputs(rootDir: string, task: Task): Promise<string[] | und
 	}
 	for (const rel of files) {
 		const to = join(dir, rel);
-		mkdirSync(dirname(to), {
-			recursive: true,
-		});
+		mkdirSync(dirname(to), { recursive: true });
 		copyFileSync(join(task.cwd, rel), to);
 	}
 	return files;
@@ -255,9 +236,9 @@ async function readManifest(rootDir: string, taskName: string): Promise<Manifest
 /** A task participates in caching iff it declares inputs, has a body, and is not a service. */
 export function cacheable(task: Task): boolean {
 	return (
-		task.inputs.length > 0
-		&& !task.persistent
-		&& (task.run !== undefined || task.command !== undefined || task.script !== undefined)
+		task.inputs.length > 0 &&
+		!task.persistent &&
+		(task.run !== undefined || task.command !== undefined || task.script !== undefined)
 	);
 }
 
@@ -293,11 +274,21 @@ function modeOf(inputs: FingerprintInputs): string {
 }
 
 /** The task's env as the run resolved it: cascade for the mode, then the task's env files. */
-function taskEnvOf(rootDir: string, task: Task, inputs: FingerprintInputs, mode: string): ResolvedEnv {
+function taskEnvOf(
+	rootDir: string,
+	task: Task,
+	inputs: FingerprintInputs,
+	mode: string,
+): ResolvedEnv {
 	if (inputs.resolvedEnv !== undefined) {
 		return inputs.resolvedEnv;
 	}
-	return layerEnvFiles(resolveEnv(rootDir, process.env, mode === "" ? undefined : mode), task.envFiles, mode, rootDir);
+	return layerEnvFiles(
+		resolveEnv(rootDir, process.env, mode === "" ? undefined : mode),
+		task.envFiles,
+		mode,
+		rootDir,
+	);
 }
 
 /**
@@ -305,25 +296,22 @@ function taskEnvOf(rootDir: string, task: Task, inputs: FingerprintInputs, mode:
  * `env` is a schema, the listed keys when it is a list (`env: []` is none),
  * otherwise every key the env files define, at the value the task gets.
  */
-function envMaterial(rootDir: string, task: Task, inputs: FingerprintInputs, mode: string): Record<string, unknown> {
+function envMaterial(
+	rootDir: string,
+	task: Task,
+	inputs: FingerprintInputs,
+	mode: string,
+): Record<string, unknown> {
 	if (task.env !== undefined) {
 		const output = inputs.envOutput;
 		return typeof output === "object" && output !== null && !Array.isArray(output)
-			? {
-					...(output as Record<string, unknown>),
-				}
-			: {
-					"": output ?? null,
-				};
+			? { ...(output as Record<string, unknown>) }
+			: { "": output ?? null };
 	}
 	const resolved = taskEnvOf(rootDir, task, inputs, mode);
-	const names = task.envKeys ?? [
-		...resolved.keys.keys(),
-	];
+	const names = task.envKeys ?? [...resolved.keys.keys()];
 	const material: Record<string, unknown> = {};
-	for (const name of [
-		...names,
-	].sort()) {
+	for (const name of [...names].sort()) {
 		material[name] = resolved.env[name] ?? null;
 	}
 	return material;
@@ -343,17 +331,13 @@ function scriptText(task: Task): string[] | null {
 	]) {
 		try {
 			const scripts = (
-				JSON.parse(readFileSync(pkgPath, "utf8")) as {
-					scripts?: Record<string, unknown>;
-				}
+				JSON.parse(readFileSync(pkgPath, "utf8")) as { scripts?: Record<string, unknown> }
 			).scripts;
 			const main = scripts?.[task.script];
 			if (typeof main === "string") {
-				return [
-					`pre${task.script}`,
-					task.script,
-					`post${task.script}`,
-				].map((name) => (typeof scripts?.[name] === "string" ? scripts[name] : ""));
+				return [`pre${task.script}`, task.script, `post${task.script}`].map((name) =>
+					typeof scripts?.[name] === "string" ? scripts[name] : "",
+				);
 			}
 		} catch {
 			// no readable package.json here; try the next
@@ -373,9 +357,7 @@ async function computeFingerprint(
 	// A predecessor may have just written new (untracked) input files.
 	const fresh = task.deps.length > 0 || task.after.length > 0;
 
-	for (const relPath of await expand(task.inputs, task.cwd, {
-		fresh,
-	})) {
+	for (const relPath of await expand(task.inputs, task.cwd, { fresh })) {
 		const absPath = join(task.cwd, relPath);
 		let stat: ReturnType<typeof statSync>;
 		try {
@@ -389,11 +371,7 @@ async function computeFingerprint(
 			entry = prior;
 		} else {
 			try {
-				entry = {
-					m: stat.mtimeMs,
-					s: stat.size,
-					h: await hashFile(absPath),
-				};
+				entry = { m: stat.mtimeMs, s: stat.size, h: await hashFile(absPath) };
 			} catch {
 				continue; // deleted/locked between stat and read — treat like the stat race
 			}
@@ -417,12 +395,7 @@ async function computeFingerprint(
 	const env = envMaterial(rootDir, task, inputs, mode);
 	const envDigests: Record<string, string> = {};
 	for (const [key, value] of Object.entries(env)) {
-		envDigests[key] = hashText(
-			JSON.stringify([
-				key,
-				value,
-			]),
-		);
+		envDigests[key] = hashText(JSON.stringify([key, value]));
 	}
 	const components: ComponentHashes = {
 		def: hashText(defText),
@@ -436,20 +409,8 @@ async function computeFingerprint(
 	// JSON-encode the pre-image: every part is unambiguously delimited, so no
 	// crafted filename or hash prefix can collide two different states into
 	// the same fingerprint (join("") had constructible collisions).
-	const fingerprint = hashText(
-		JSON.stringify([
-			CACHE_VERSION,
-			components,
-			digests,
-		]),
-	);
-	return {
-		fingerprint,
-		components,
-		mode,
-		envDigests,
-		files,
-	};
+	const fingerprint = hashText(JSON.stringify([CACHE_VERSION, components, digests]));
+	return { fingerprint, components, mode, envDigests, files };
 }
 
 /**
@@ -469,12 +430,16 @@ export async function checkCache(
 
 	let hit = previous !== undefined && previous.fingerprint === current.fingerprint;
 	let restored = false;
-	if (hit && task.outputs.length > 0 && !(await allPatternsMatchSomething(task.outputs, task.cwd))) {
+	if (
+		hit &&
+		task.outputs.length > 0 &&
+		!(await allPatternsMatchSomething(task.outputs, task.cwd))
+	) {
 		const stored = previous?.stored;
 		if (
-			stored !== undefined
-			&& storeComplete(rootDir, task, stored)
-			&& (!restore || restoreOutputs(rootDir, task, stored))
+			stored !== undefined &&
+			storeComplete(rootDir, task, stored) &&
+			(!restore || restoreOutputs(rootDir, task, stored))
 		) {
 			restored = true;
 		} else {
@@ -490,16 +455,8 @@ export async function checkCache(
 		envDigests: current.envDigests,
 		files: current.files,
 		previousOutput: hit ? previous?.output : undefined,
-		...(hit && previous?.log !== undefined
-			? {
-					previousLog: previous.log,
-				}
-			: {}),
-		...(restored
-			? {
-					restored,
-				}
-			: {}),
+		...(hit && previous?.log !== undefined ? { previousLog: previous.log } : {}),
+		...(restored ? { restored } : {}),
 	};
 }
 
@@ -519,53 +476,24 @@ export async function diagnoseCache(
 	const reasons: MissReason[] = [];
 
 	if (force) {
-		reasons.push({
-			kind: "forced",
-		});
+		reasons.push({ kind: "forced" });
 	}
 	if (previous === undefined) {
-		reasons.push({
-			kind: "no-manifest",
-		});
+		reasons.push({ kind: "no-manifest" });
 	} else {
 		if (previous.components.def !== current.components.def) {
-			reasons.push({
-				kind: "def-changed",
-			});
+			reasons.push({ kind: "def-changed" });
 		}
 		if (previous.components.mode !== current.components.mode) {
-			reasons.push({
-				kind: "mode-changed",
-				previous: previous.mode,
-				current: current.mode,
-			});
+			reasons.push({ kind: "mode-changed", previous: previous.mode, current: current.mode });
 		}
 		if (previous.components.env !== current.components.env) {
 			const keys = changedKeys(previous.envDigests, current.envDigests);
-			reasons.push(
-				keys.length > 0
-					? {
-							kind: "env-changed",
-							keys,
-						}
-					: {
-							kind: "env-changed",
-						},
-			);
+			reasons.push(keys.length > 0 ? { kind: "env-changed", keys } : { kind: "env-changed" });
 		}
-		for (const key of [
-			"args",
-			"rest",
-			"deps",
-			"depOutputs",
-		] as const) {
+		for (const key of ["args", "rest", "deps", "depOutputs"] as const) {
 			if (previous.components[key] !== current.components[key]) {
-				reasons.push({
-					kind:
-						key === "depOutputs"
-							? "dep-outputs-changed"
-							: `${key}-changed`,
-				});
+				reasons.push({ kind: key === "depOutputs" ? "dep-outputs-changed" : `${key}-changed` });
 			}
 		}
 		const added: string[] = [];
@@ -585,12 +513,7 @@ export async function diagnoseCache(
 			}
 		}
 		if (added.length > 0 || removed.length > 0 || modified.length > 0) {
-			reasons.push({
-				kind: "inputs-changed",
-				added,
-				removed,
-				modified,
-			});
+			reasons.push({ kind: "inputs-changed", added, removed, modified });
 		}
 	}
 
@@ -599,11 +522,10 @@ export async function diagnoseCache(
 	if (fingerprintMatch && task.outputs.length > 0) {
 		// Restorable outputs count as present: a run would copy them back.
 		outputsOk =
-			(await allPatternsMatchSomething(task.outputs, task.cwd)) || storeComplete(rootDir, task, previous?.stored);
+			(await allPatternsMatchSomething(task.outputs, task.cwd)) ||
+			storeComplete(rootDir, task, previous?.stored);
 		if (!outputsOk) {
-			reasons.push({
-				kind: "outputs-missing",
-			});
+			reasons.push({ kind: "outputs-missing" });
 		}
 	}
 	const hit = !force && fingerprintMatch && outputsOk;
@@ -621,15 +543,8 @@ export async function diagnoseCache(
 
 /** Env key names whose digest differs, appeared or disappeared ("" is a non-object schema output). */
 function changedKeys(previous: Record<string, string>, current: Record<string, string>): string[] {
-	const names = new Set([
-		...Object.keys(previous),
-		...Object.keys(current),
-	]);
-	return [
-		...names,
-	]
-		.filter((name) => name !== "" && previous[name] !== current[name])
-		.sort();
+	const names = new Set([...Object.keys(previous), ...Object.keys(current)]);
+	return [...names].filter((name) => name !== "" && previous[name] !== current[name]).sort();
 }
 
 /**
@@ -648,27 +563,15 @@ export async function writeCache(
 		ensureStateDir(rootDir, "cache");
 		const stored = await storeOutputs(rootDir, task);
 		const manifest: Manifest = {
-			...(stored !== undefined
-				? {
-						stored,
-					}
-				: {}),
-			...(log !== undefined && log.length > 0
-				? {
-						log: log.slice(-MAX_LOG_LINES),
-					}
-				: {}),
+			...(stored !== undefined ? { stored } : {}),
+			...(log !== undefined && log.length > 0 ? { log: log.slice(-MAX_LOG_LINES) } : {}),
 			version: CACHE_VERSION,
 			fingerprint: decision.fingerprint,
 			components: decision.components,
 			mode: decision.mode,
 			envDigests: decision.envDigests,
 			files: decision.files,
-			...(output === undefined
-				? {}
-				: {
-						output,
-					}),
+			...(output === undefined ? {} : { output }),
 		};
 		await Bun.write(manifestPath(rootDir, task.name), JSON.stringify(manifest));
 	} catch (error) {

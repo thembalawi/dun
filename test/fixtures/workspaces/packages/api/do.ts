@@ -8,9 +8,7 @@ export default defineTasks({
 		},
 	},
 	"api-only": {
-		deps: [
-			"build",
-		],
+		deps: ["build"],
 		run: () => {
 			console.log("API-ONLY");
 		},

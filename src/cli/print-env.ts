@@ -32,11 +32,7 @@ export async function printEnvCommand(
 	const mode = resolveMode(project, flags.mode);
 	const processEnv: Record<string, string | undefined> = {
 		...process.env,
-		...(mode !== ""
-			? {
-					DUN_MODE: mode,
-				}
-			: {}),
+		...(mode !== "" ? { DUN_MODE: mode } : {}),
 	};
 	const resolved = layerEnvFiles(
 		resolveEnv(project.rootDir, processEnv, project.modes.length > 0 ? mode : undefined),
@@ -46,48 +42,29 @@ export async function printEnvCommand(
 	);
 	const validation = await validateTaskEnv(task, resolved.env);
 	const ok = validation.issues.length === 0;
-	const mask = options.reveal === true ? (text: string) => text : createMasker(secretsOf(resolved.keys));
+	const mask =
+		options.reveal === true ? (text: string) => text : createMasker(secretsOf(resolved.keys));
 	const shown = new Map(
-		[
-			...resolved.keys,
-		].map(([key, entry]) => {
+		[...resolved.keys].map(([key, entry]) => {
 			const value = mask(entry.value);
-			return [
-				key,
-				{
-					value,
-					masked: value !== entry.value,
-				},
-			] as const;
+			return [key, { value, masked: value !== entry.value }] as const;
 		}),
 	);
-	const anyMasked = [
-		...shown.values(),
-	].some((entry) => entry.masked);
+	const anyMasked = [...shown.values()].some((entry) => entry.masked);
 
 	if (flags.json) {
 		console.log(
 			JSON.stringify(
 				{
 					task: task.name,
-					...(mode !== ""
-						? {
-								mode,
-							}
-						: {}),
+					...(mode !== "" ? { mode } : {}),
 					loadedFiles: resolved.loadedFiles,
 					env: Object.fromEntries(
-						[
-							...resolved.keys.entries(),
-						].map(([key, entry]) => [
+						[...resolved.keys.entries()].map(([key, entry]) => [
 							key,
 							{
 								value: shown.get(key)?.value ?? MASK,
-								...(shown.get(key)?.masked === true
-									? {
-											masked: true,
-										}
-									: {}),
+								...(shown.get(key)?.masked === true ? { masked: true } : {}),
 								source: entry.source,
 								overrides: entry.overrides,
 							},
@@ -118,13 +95,10 @@ export async function printEnvCommand(
 	);
 	if (resolved.keys.size > 0) {
 		console.log("");
-		const width = Math.max(
-			...[
-				...resolved.keys.keys(),
-			].map((k) => k.length),
-		);
+		const width = Math.max(...[...resolved.keys.keys()].map((k) => k.length));
 		for (const [key, entry] of resolved.keys) {
-			const overridden = entry.overrides.length > 0 ? dim(` (overrides ${entry.overrides.join(", ")})`) : "";
+			const overridden =
+				entry.overrides.length > 0 ? dim(` (overrides ${entry.overrides.join(", ")})`) : "";
 			console.log(
 				`  ${cyan(key.padEnd(width))}  ${shown.get(key)?.value ?? MASK}  ${dim(`<- ${entry.source}`)}${overridden}`,
 			);

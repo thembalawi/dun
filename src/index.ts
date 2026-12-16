@@ -94,10 +94,7 @@ export function task<
 	const Deps extends readonly DepEntry[] = readonly [],
 	R = unknown,
 >(def: TaskInput<E, A, Deps, R>): BuiltTask<E, A, Deps, R> {
-	Object.defineProperty(def, "~built", {
-		value: true,
-		enumerable: false,
-	});
+	Object.defineProperty(def, "~built", { value: true, enumerable: false });
 	return def as BuiltTask<E, A, Deps, R>;
 }
 
@@ -107,14 +104,8 @@ export function task<
  */
 export function optional<const N extends string>(
 	task: N,
-): {
-	readonly task: N;
-	readonly optional: true;
-} {
-	return {
-		task,
-		optional: true,
-	};
+): { readonly task: N; readonly optional: true } {
+	return { task, optional: true };
 }
 
 /**
@@ -130,9 +121,7 @@ export function optional<const N extends string>(
  * ```
  */
 export function from<const N extends string, T>(name: N, _task: T): DepRef<N, OutputOf<T>> {
-	return {
-		task: name,
-	};
+	return { task: name };
 }
 
 /**
@@ -143,9 +132,7 @@ export function from<const N extends string, T>(name: N, _task: T): DepRef<N, Ou
 export function ns<const E, const A, const Dp, const St, const Fi, const D>(
 	tasks: NsInput<E, A, Dp, St, Fi, D>,
 ): Namespace<NsShape<D, Dp, St, Fi>> {
-	return {
-		"~ns": tasks,
-	} as unknown as Namespace<NsShape<D, Dp, St, Fi>>;
+	return { "~ns": tasks } as unknown as Namespace<NsShape<D, Dp, St, Fi>>;
 }
 
 /**
@@ -167,15 +154,9 @@ export function defineTasks<
 	tasks: DefineInput<E, A, Dp, St, Fi, D, N, M[number]>,
 	options?: DefineOptions<NoInfer<FlatNames<D, N>>, M>,
 ): DefinedTasks<D> {
-	Object.defineProperty(tasks, TASKS_BRAND, {
-		value: 1,
-		enumerable: false,
-	});
+	Object.defineProperty(tasks, TASKS_BRAND, { value: 1, enumerable: false });
 	if (options !== undefined) {
-		Object.defineProperty(tasks, OPTIONS_KEY, {
-			value: options,
-			enumerable: false,
-		});
+		Object.defineProperty(tasks, OPTIONS_KEY, { value: options, enumerable: false });
 	}
 	return tasks as unknown as DefinedTasks<D>;
 }

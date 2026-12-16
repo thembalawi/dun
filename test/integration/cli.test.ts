@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { join } from "node:path";
+
 import { copyFixture, runCli } from "./helpers";
 
 describe("dun list", () => {
@@ -10,10 +11,7 @@ describe("dun list", () => {
 	});
 
 	test("ls --json emits the task model", async () => {
-		const { exitCode, stdout } = await runCli(copyFixture("basic"), [
-			"ls",
-			"--json",
-		]);
+		const { exitCode, stdout } = await runCli(copyFixture("basic"), ["ls", "--json"]);
 		expect(exitCode).toBe(0);
 		const parsed = JSON.parse(stdout);
 		expect(parsed.tasks.map((t: { name: string }) => t.name)).toEqual([
@@ -37,13 +35,7 @@ describe("dun list", () => {
 		// Agents read each task's flags as JSON Schema.
 		expect(greet.flags).toEqual({
 			type: "object",
-			properties: {
-				name: {
-					type: "string",
-					description: "Who to greet",
-					default: "world",
-				},
-			},
+			properties: { name: { type: "string", description: "Who to greet", default: "world" } },
 			additionalProperties: false,
 		});
 		expect(parsed.tasks.find((t: { name: string }) => t.name === "build").flags).toEqual({
@@ -52,9 +44,7 @@ describe("dun list", () => {
 			additionalProperties: false,
 		});
 		const dbReset = parsed.tasks.find((t: { name: string }) => t.name === "db:reset");
-		expect(dbReset.deps).toEqual([
-			"docker:up",
-		]);
+		expect(dbReset.deps).toEqual(["docker:up"]);
 	});
 
 	test("cycle fixture exits 3 with the cycle path", async () => {
@@ -73,19 +63,14 @@ describe("dun list", () => {
 	});
 
 	test("--help prints usage", async () => {
-		const { exitCode, stdout } = await runCli(copyFixture("basic"), [
-			"--help",
-		]);
+		const { exitCode, stdout } = await runCli(copyFixture("basic"), ["--help"]);
 		expect(exitCode).toBe(0);
 		expect(stdout).toContain("Usage");
 		expect(stdout).toContain("dun <task>");
 	});
 
 	test("<command> --help prints that command's help", async () => {
-		const { exitCode, stdout } = await runCli(copyFixture("basic"), [
-			"bg",
-			"--help",
-		]);
+		const { exitCode, stdout } = await runCli(copyFixture("basic"), ["bg", "--help"]);
 		expect(exitCode).toBe(0);
 		expect(stdout).toContain("dun bg logs <run>");
 		expect(stdout).toContain("--follow");
@@ -94,28 +79,15 @@ describe("dun list", () => {
 
 	test("ls --json: required and enum flags in the schema", async () => {
 		const { copyFixture } = await import("./helpers");
-		const { exitCode, stdout } = await runCli(copyFixture("release"), [
-			"ls",
-			"--json",
-		]);
+		const { exitCode, stdout } = await runCli(copyFixture("release"), ["ls", "--json"]);
 		expect(exitCode).toBe(0);
 		const logs = JSON.parse(stdout).tasks.find((t: { name: string }) => t.name === "logs");
-		expect(logs.flags.required).toEqual([
-			"svc",
-		]);
-		expect(logs.flags.properties.svc).toEqual({
-			type: "string",
-			enum: [
-				"api",
-				"web",
-			],
-		});
+		expect(logs.flags.required).toEqual(["svc"]);
+		expect(logs.flags.properties.svc).toEqual({ type: "string", enum: ["api", "web"] });
 	});
 
 	test("--version prints the package version", async () => {
-		const { exitCode, stdout } = await runCli(copyFixture("basic"), [
-			"--version",
-		]);
+		const { exitCode, stdout } = await runCli(copyFixture("basic"), ["--version"]);
 		expect(exitCode).toBe(0);
 		expect(stdout.trim()).toMatch(/^\d+\.\d+\.\d+$/);
 	});

@@ -17,15 +17,13 @@
 
 import { type Dirent, existsSync, readdirSync, realpathSync, statSync } from "node:fs";
 import { isAbsolute, join, relative, resolve } from "node:path";
+
 import { Glob } from "bun";
+
 import { STATE_DIR } from "~/core/identity";
 
 /** Directories a pattern never reaches unless one of its segments names them. */
-export const EXCLUDED_DIRS: readonly string[] = [
-	"node_modules",
-	".git",
-	STATE_DIR,
-];
+export const EXCLUDED_DIRS: readonly string[] = ["node_modules", ".git", STATE_DIR];
 
 const GLOB_CHARS = /[*?[\]{}!]/;
 
@@ -99,11 +97,7 @@ export function compile(patterns: readonly string[]): GlobSet {
 			positive.push(analyse(pattern));
 		}
 	}
-	return {
-		positive,
-		negative,
-		allowDot: positive.some((p) => p.allowDot),
-	};
+	return { positive, negative, allowDot: positive.some((p) => p.allowDot) };
 }
 
 /** Whether `rel` (relative to the pattern's base, forward slashes) may match `pattern` at all. */
@@ -122,7 +116,9 @@ function reachable(pattern: Pattern, rel: string): boolean {
 }
 
 function accepts(set: GlobSet, pattern: Pattern, rel: string): boolean {
-	return reachable(pattern, rel) && pattern.glob.match(rel) && !set.negative.some((g) => g.match(rel));
+	return (
+		reachable(pattern, rel) && pattern.glob.match(rel) && !set.negative.some((g) => g.match(rel))
+	);
 }
 
 /**
@@ -139,36 +135,16 @@ export function matches(set: GlobSet, path: string): boolean {
 async function git(
 	args: readonly string[],
 	cwd: string,
-): Promise<
-	| {
-			code: number;
-			stdout: string;
-	  }
-	| undefined
-> {
+): Promise<{ code: number; stdout: string } | undefined> {
 	try {
-		const proc = Bun.spawn(
-			[
-				"git",
-				"-c",
-				"core.quotepath=false",
-				...args,
-			],
-			{
-				cwd,
-				stdin: "ignore",
-				stdout: "pipe",
-				stderr: "ignore",
-			},
-		);
-		const [stdout, code] = await Promise.all([
-			new Response(proc.stdout).text(),
-			proc.exited,
-		]);
-		return {
-			code,
-			stdout,
-		};
+		const proc = Bun.spawn(["git", "-c", "core.quotepath=false", ...args], {
+			cwd,
+			stdin: "ignore",
+			stdout: "pipe",
+			stderr: "ignore",
+		});
+		const [stdout, code] = await Promise.all([new Response(proc.stdout).text(), proc.exited]);
+		return { code, stdout };
 	} catch {
 		return undefined; // no git on PATH, or the directory is gone
 	}
@@ -184,13 +160,7 @@ const ignoredPaths = new Map<string, Promise<boolean>>();
 function topLevelOf(dir: string): Promise<string | undefined> {
 	let found = topLevels.get(dir);
 	if (found === undefined) {
-		found = git(
-			[
-				"rev-parse",
-				"--show-toplevel",
-			],
-			dir,
-		).then((out) => {
+		found = git(["rev-parse", "--show-toplevel"], dir).then((out) => {
 			const line = out?.code === 0 ? out.stdout.trim() : "";
 			return line === "" ? undefined : canonical(line);
 		});
@@ -202,17 +172,10 @@ function topLevelOf(dir: string): Promise<string | undefined> {
 function listingOf(top: string, fresh: boolean): Promise<string[] | undefined> {
 	let found = fresh ? undefined : listings.get(top);
 	if (found === undefined) {
-		found = git(
-			[
-				"ls-files",
-				"-z",
-				"--cached",
-				"--others",
-				"--exclude-standard",
-			],
-			top,
-		).then((out) =>
-			out?.code === 0 ? out.stdout.split("\0").filter((entry) => entry !== "" && !entry.endsWith("/")) : undefined,
+		found = git(["ls-files", "-z", "--cached", "--others", "--exclude-standard"], top).then((out) =>
+			out?.code === 0
+				? out.stdout.split("\0").filter((entry) => entry !== "" && !entry.endsWith("/"))
+				: undefined,
 		);
 		listings.set(top, found);
 	}
@@ -223,15 +186,7 @@ function isIgnored(top: string, rel: string): Promise<boolean> {
 	const key = `${top}\0${rel}`;
 	let found = ignoredPaths.get(key);
 	if (found === undefined) {
-		found = git(
-			[
-				"check-ignore",
-				"-q",
-				"--",
-				rel,
-			],
-			top,
-		).then((out) => out?.code === 0);
+		found = git(["check-ignore", "-q", "--", rel], top).then((out) => out?.code === 0);
 		ignoredPaths.set(key, found);
 	}
 	return found;
@@ -277,9 +232,7 @@ function* scanDisk(pattern: Pattern, base: string): Generator<string> {
 	const walk = function* (dir: string): Generator<string> {
 		let entries: Dirent[];
 		try {
-			entries = readdirSync(dir, {
-				withFileTypes: true,
-			});
+			entries = readdirSync(dir, { withFileTypes: true });
 		} catch {
 			return;
 		}
@@ -322,7 +275,11 @@ export interface ExpandOptions {
  * The input file set: every existing file the patterns select, relative to
  * `cwd`, sorted. See the module comment for what git and the disk contribute.
  */
-export async function expand(patterns: readonly string[], cwd: string, options: ExpandOptions = {}): Promise<string[]> {
+export async function expand(
+	patterns: readonly string[],
+	cwd: string,
+	options: ExpandOptions = {},
+): Promise<string[]> {
 	const set = compile(patterns);
 	if (set.positive.length === 0) {
 		return [];
@@ -366,11 +323,7 @@ export async function expand(patterns: readonly string[], cwd: string, options: 
 		}
 	}
 	// A tracked file deleted from the work tree is still listed by git.
-	return [
-		...seen,
-	]
-		.filter((rel) => !fromGit.has(rel) || existsSync(join(base, rel)))
-		.sort();
+	return [...seen].filter((rel) => !fromGit.has(rel) || existsSync(join(base, rel))).sort();
 }
 
 /** Every existing file on disk the patterns select (outputs), relative to `cwd`, sorted. */
@@ -385,13 +338,14 @@ export async function expandOnDisk(patterns: readonly string[], cwd: string): Pr
 			}
 		}
 	}
-	return [
-		...seen,
-	].sort();
+	return [...seen].sort();
 }
 
 /** True when every positive pattern matches at least one file on disk (outputs). */
-export async function allPatternsMatchSomething(patterns: readonly string[], cwd: string): Promise<boolean> {
+export async function allPatternsMatchSomething(
+	patterns: readonly string[],
+	cwd: string,
+): Promise<boolean> {
 	const set = compile(patterns);
 	const base = canonical(cwd);
 	return set.positive.every((pattern) => {
@@ -426,9 +380,7 @@ export function staticRoots(patterns: readonly string[]): string[] {
 		roots.add(staticParts.join("/") || ".");
 	}
 	// Deduplicate nested roots (keep outermost).
-	const sorted = [
-		...roots,
-	].sort();
+	const sorted = [...roots].sort();
 	const out: string[] = [];
 	for (const root of sorted) {
 		if (!out.some((existing) => root === existing || root.startsWith(`${existing}/`))) {

@@ -1,11 +1,5 @@
 /** Exit codes, per clig.dev conventions. */
-export const EXIT = {
-	ok: 0,
-	taskFailure: 1,
-	usage: 2,
-	config: 3,
-	interrupted: 130,
-} as const;
+export const EXIT = { ok: 0, taskFailure: 1, usage: 2, config: 3, interrupted: 130 } as const;
 
 export type ExitCode = (typeof EXIT)[keyof typeof EXIT];
 

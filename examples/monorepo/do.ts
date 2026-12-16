@@ -14,12 +14,6 @@ export default defineTasks(
 		// Defaults merged into every member's task of that name. A member with
 		// no `build` of its own is unaffected; one with a `build` builds its
 		// workspace dependencies first (`^build`).
-		members: {
-			build: {
-				deps: [
-					"^build",
-				],
-			},
-		},
+		members: { build: { deps: ["^build"] } },
 	},
 );

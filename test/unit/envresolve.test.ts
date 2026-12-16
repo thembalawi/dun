@@ -4,8 +4,16 @@ import { afterAll, describe, expect, test } from "bun:test";
 import { mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+
 import { z } from "zod";
-import { cascadeFileNames, layerEnvFiles, resolveEnv, validateAll, validateTaskEnv } from "~/core/envresolve";
+
+import {
+	cascadeFileNames,
+	layerEnvFiles,
+	resolveEnv,
+	validateAll,
+	validateTaskEnv,
+} from "~/core/envresolve";
 import { DunError } from "~/core/errors";
 import type { Task } from "~/core/model";
 
@@ -13,20 +21,17 @@ const root = realpathSync(mkdtempSync(join(tmpdir(), "dun-envresolve-")));
 // The launch dir holds no env files, so nothing counts as preloaded by Bun.
 const launch = realpathSync(mkdtempSync(join(tmpdir(), "dun-envresolve-launch-")));
 afterAll(() => {
-	for (const dir of [
-		root,
-		launch,
-	]) {
-		rmSync(dir, {
-			recursive: true,
-			force: true,
-		});
+	for (const dir of [root, launch]) {
+		rmSync(dir, { recursive: true, force: true });
 	}
 });
 
 writeFileSync(join(root, ".env"), "APP=base\nSHARED=from-env\nURL=http://$APP/api\n");
 writeFileSync(join(root, ".env.prod"), "SHARED=from-prod\n");
-writeFileSync(join(root, ".env.platform"), "PLATFORM=base\nSHARED=from-platform\nFROM_FILE=$APP-x\n");
+writeFileSync(
+	join(root, ".env.platform"),
+	"PLATFORM=base\nSHARED=from-platform\nFROM_FILE=$APP-x\n",
+);
 writeFileSync(join(root, ".env.platform.prod"), "PLATFORM=production\nSHELL_SET=file-value\n");
 
 describe("cascadeFileNames", () => {
@@ -37,54 +42,27 @@ describe("cascadeFileNames", () => {
 			".env.local",
 			".env.development.local",
 		]);
-		expect(cascadeFileNames("test")).toEqual([
-			".env",
-			".env.test",
-			".env.test.local",
-		]);
+		expect(cascadeFileNames("test")).toEqual([".env", ".env.test", ".env.test.local"]);
 	});
 });
 
 describe("resolveEnv", () => {
 	test("a mode file overrides .env and records what it overrode; values expand", () => {
-		const env = resolveEnv(
-			root,
-			{
-				NODE_ENV: "development",
-			},
-			"prod",
-			launch,
-		);
-		expect(env.loadedFiles).toEqual([
-			".env",
-			".env.prod",
-		]);
+		const env = resolveEnv(root, { NODE_ENV: "development" }, "prod", launch);
+		expect(env.loadedFiles).toEqual([".env", ".env.prod"]);
 		expect(env.keys.get("SHARED")).toEqual({
 			value: "from-prod",
 			source: ".env.prod",
-			overrides: [
-				".env",
-			],
+			overrides: [".env"],
 		});
 		expect(env.env.URL).toBe("http://base/api");
 	});
 
 	test("the process env wins over every file", () => {
-		const env = resolveEnv(
-			root,
-			{
-				NODE_ENV: "development",
-				SHARED: "from-shell",
-			},
-			"prod",
-			launch,
-		);
+		const env = resolveEnv(root, { NODE_ENV: "development", SHARED: "from-shell" }, "prod", launch);
 		expect(env.env.SHARED).toBe("from-shell");
 		expect(env.keys.get("SHARED")?.source).toBe("process");
-		expect(env.keys.get("SHARED")?.overrides).toEqual([
-			".env",
-			".env.prod",
-		]);
+		expect(env.keys.get("SHARED")?.overrides).toEqual([".env", ".env.prod"]);
 	});
 });
 
@@ -97,15 +75,7 @@ describe("$VAR expands against final values", () => {
 		return dir;
 	};
 	const resolve = (dir: string, processEnv: Record<string, string> = {}, mode = "prod") =>
-		resolveEnv(
-			dir,
-			{
-				NODE_ENV: "development",
-				...processEnv,
-			},
-			mode,
-			launch,
-		);
+		resolveEnv(dir, { NODE_ENV: "development", ...processEnv }, mode, launch);
 
 	test("a forward reference works, in one file and across files (as in Bun)", () => {
 		const dir = project({
@@ -122,10 +92,7 @@ describe("$VAR expands against final values", () => {
 				overrides: [],
 			});
 		} finally {
-			rmSync(dir, {
-				recursive: true,
-				force: true,
-			});
+			rmSync(dir, { recursive: true, force: true });
 		}
 	});
 
@@ -135,53 +102,33 @@ describe("$VAR expands against final values", () => {
 			".env.prod": "ORIGIN=https://$DOMAIN\nPORTED=$DOMAIN:$PORT\n",
 		});
 		try {
-			const env = resolve(dir, {
-				PORT: "8080",
-			});
+			const env = resolve(dir, { PORT: "8080" });
 			expect(env.env.ORIGIN).toBe("https://example.com");
 			expect(env.env.A).toBe("c-b-a");
 			expect(env.env.PORTED).toBe("example.com:8080");
-			const shell = resolve(dir, {
-				DOMAIN: "shell.test",
-			});
+			const shell = resolve(dir, { DOMAIN: "shell.test" });
 			expect(shell.env.ORIGIN).toBe("https://shell.test");
 		} finally {
-			rmSync(dir, {
-				recursive: true,
-				force: true,
-			});
+			rmSync(dir, { recursive: true, force: true });
 		}
 	});
 
 	test("a reference that closes a cycle is empty", () => {
-		const dir = project({
-			".env": "P=$R-p\nR=$P-r\nSELF=$SELF-s\n",
-		});
+		const dir = project({ ".env": "P=$R-p\nR=$P-r\nSELF=$SELF-s\n" });
 		try {
 			const env = resolve(dir, {}, "");
 			expect(env.env.P).toBe("-r-p");
 			expect(env.env.R).toBe("-r");
 			expect(env.env.SELF).toBe("-s");
 		} finally {
-			rmSync(dir, {
-				recursive: true,
-				force: true,
-			});
+			rmSync(dir, { recursive: true, force: true });
 		}
 	});
 });
 
 describe("layerEnvFiles", () => {
 	const base = (processEnv: Record<string, string | undefined> = {}) =>
-		resolveEnv(
-			root,
-			{
-				NODE_ENV: "development",
-				...processEnv,
-			},
-			"prod",
-			launch,
-		);
+		resolveEnv(root, { NODE_ENV: "development", ...processEnv }, "prod", launch);
 
 	test("no task files: the cascade itself", () => {
 		const cascade = base();
@@ -191,10 +138,7 @@ describe("layerEnvFiles", () => {
 	test("a file and its mode variant layer over the cascade, with provenance relative to the root", () => {
 		const layered = layerEnvFiles(
 			base(),
-			[
-				join(root, ".env.platform"),
-				join(root, ".env.missing"),
-			],
+			[join(root, ".env.platform"), join(root, ".env.missing")],
 			"prod",
 			root,
 		);
@@ -208,39 +152,22 @@ describe("layerEnvFiles", () => {
 		expect(layered.keys.get("PLATFORM")).toEqual({
 			value: "production",
 			source: ".env.platform.prod",
-			overrides: [
-				".env.platform",
-			],
+			overrides: [".env.platform"],
 		});
-		expect(layered.keys.get("SHARED")?.overrides).toEqual([
-			".env",
-			".env.prod",
-		]);
+		expect(layered.keys.get("SHARED")?.overrides).toEqual([".env", ".env.prod"]);
 		expect(layered.env.FROM_FILE).toBe("base-x");
 	});
 
 	test("without a mode only the plain file is read", () => {
-		const layered = layerEnvFiles(
-			base(),
-			[
-				join(root, ".env.platform"),
-			],
-			"",
-			root,
-		);
+		const layered = layerEnvFiles(base(), [join(root, ".env.platform")], "", root);
 		expect(layered.env.PLATFORM).toBe("base");
 		expect(layered.loadedFiles).not.toContain(".env.platform.prod");
 	});
 
 	test("the process env still wins over task files; provenance keeps the files it beat", () => {
 		const layered = layerEnvFiles(
-			base({
-				SHARED: "from-shell",
-				SHELL_SET: "from-shell",
-			}),
-			[
-				join(root, ".env.platform"),
-			],
+			base({ SHARED: "from-shell", SHELL_SET: "from-shell" }),
+			[join(root, ".env.platform")],
 			"prod",
 			root,
 		);
@@ -248,30 +175,20 @@ describe("layerEnvFiles", () => {
 		expect(layered.keys.get("SHARED")).toEqual({
 			value: "from-shell",
 			source: "process",
-			overrides: [
-				".env",
-				".env.prod",
-				".env.platform",
-			],
+			overrides: [".env", ".env.prod", ".env.platform"],
 		});
 		expect(layered.env.SHELL_SET).toBe("from-shell");
 		expect(layered.keys.get("SHELL_SET")).toEqual({
 			value: "from-shell",
 			source: "process",
-			overrides: [
-				".env.platform.prod",
-			],
+			overrides: [".env.platform.prod"],
 		});
 	});
 
 	test("a shell value equal to the file value keeps the file as the source", () => {
 		const layered = layerEnvFiles(
-			base({
-				PLATFORM: "production",
-			}),
-			[
-				join(root, ".env.platform"),
-			],
+			base({ PLATFORM: "production" }),
+			[join(root, ".env.platform")],
 			"prod",
 			root,
 		);
@@ -283,33 +200,13 @@ describe("layerEnvFiles", () => {
 		try {
 			writeFileSync(join(dir, ".env"), "URL=http://$HOST\nHOST=cascade\n");
 			writeFileSync(join(dir, ".env.task"), "HOST=task\n");
-			const cascade = resolveEnv(
-				dir,
-				{
-					NODE_ENV: "development",
-				},
-				"",
-				launch,
-			);
+			const cascade = resolveEnv(dir, { NODE_ENV: "development" }, "", launch);
 			expect(cascade.env.URL).toBe("http://cascade");
-			const layered = layerEnvFiles(
-				cascade,
-				[
-					join(dir, ".env.task"),
-				],
-				"",
-				dir,
-			);
+			const layered = layerEnvFiles(cascade, [join(dir, ".env.task")], "", dir);
 			expect(layered.env.URL).toBe("http://task");
-			expect(layered.filePaths).toEqual([
-				join(dir, ".env"),
-				join(dir, ".env.task"),
-			]);
+			expect(layered.filePaths).toEqual([join(dir, ".env"), join(dir, ".env.task")]);
 		} finally {
-			rmSync(dir, {
-				recursive: true,
-				force: true,
-			});
+			rmSync(dir, { recursive: true, force: true });
 		}
 	});
 });
@@ -317,64 +214,29 @@ describe("layerEnvFiles", () => {
 type EnvTask = Pick<Task, "name" | "env" | "envKeys">;
 
 function envTask(name: string, env: Task["env"], envKeys?: readonly string[]): Task {
-	return {
-		name,
-		env,
-		envKeys,
-	} satisfies EnvTask as unknown as Task;
+	return { name, env, envKeys } satisfies EnvTask as unknown as Task;
 }
 
 describe("validateTaskEnv", () => {
 	test("no declaration: the whole env is the value", async () => {
-		const env = {
-			A: "1",
-		};
-		expect(await validateTaskEnv(envTask("t", undefined), env)).toEqual({
-			value: env,
-			issues: [],
-		});
+		const env = { A: "1" };
+		expect(await validateTaskEnv(envTask("t", undefined), env)).toEqual({ value: env, issues: [] });
 	});
 
 	test("a schema's output is the value", async () => {
-		const result = await validateTaskEnv(
-			envTask(
-				"t",
-				z.object({
-					PORT: z.coerce.number(),
-				}),
-			),
-			{
-				PORT: "3000",
-			},
-		);
-		expect(result).toEqual({
-			value: {
-				PORT: 3000,
-			},
-			issues: [],
+		const result = await validateTaskEnv(envTask("t", z.object({ PORT: z.coerce.number() })), {
+			PORT: "3000",
 		});
+		expect(result).toEqual({ value: { PORT: 3000 }, issues: [] });
 	});
 
 	test("schema issues name the key path, never the value", async () => {
 		const result = await validateTaskEnv(
-			envTask(
-				"t",
-				z.object({
-					DB: z.object({
-						URL: z.string(),
-					}),
-					PORT: z.coerce.number().int(),
-				}),
-			),
-			{
-				PORT: "secret-not-a-number",
-			},
+			envTask("t", z.object({ DB: z.object({ URL: z.string() }), PORT: z.coerce.number().int() })),
+			{ PORT: "secret-not-a-number" },
 		);
 		expect(result.value).toBeUndefined();
-		expect(result.issues.map((issue) => issue.path).sort()).toEqual([
-			"DB",
-			"PORT",
-		]);
+		expect(result.issues.map((issue) => issue.path).sort()).toEqual(["DB", "PORT"]);
 		expect(JSON.stringify(result.issues)).not.toContain("secret-not-a-number");
 	});
 
@@ -384,35 +246,14 @@ describe("validateTaskEnv", () => {
 				version: 1 as const,
 				vendor: "test",
 				validate: () => ({
-					issues: [
-						{
-							message: "bad",
-							path: [
-								{
-									key: "OUTER",
-								},
-								"INNER",
-							],
-						},
-						{
-							message: "no path",
-						},
-					],
+					issues: [{ message: "bad", path: [{ key: "OUTER" }, "INNER"] }, { message: "no path" }],
 				}),
 			},
 		};
 		const result = await validateTaskEnv(envTask("t", schema), {});
 		expect(result.issues).toEqual([
-			{
-				task: "t",
-				path: "OUTER.INNER",
-				message: "bad",
-			},
-			{
-				task: "t",
-				path: "",
-				message: "no path",
-			},
+			{ task: "t", path: "OUTER.INNER", message: "bad" },
+			{ task: "t", path: "", message: "no path" },
 		]);
 	});
 });
@@ -420,42 +261,17 @@ describe("validateTaskEnv", () => {
 describe("validateAll", () => {
 	test("collects every task's output", async () => {
 		const outputs = await validateAll(
-			[
-				envTask("raw", undefined),
-				envTask("listed", undefined, [
-					"A",
-				]),
-			],
-			() => ({
-				A: "1",
-				B: "2",
-			}),
+			[envTask("raw", undefined), envTask("listed", undefined, ["A"])],
+			() => ({ A: "1", B: "2" }),
 		);
-		expect(outputs.get("listed")).toEqual({
-			A: "1",
-		});
-		expect(outputs.get("raw")).toEqual({
-			A: "1",
-			B: "2",
-		});
+		expect(outputs.get("listed")).toEqual({ A: "1" });
+		expect(outputs.get("raw")).toEqual({ A: "1", B: "2" });
 	});
 
 	test("one error aggregates the issues of every task, keys only", async () => {
 		const run = validateAll(
-			[
-				envTask("one", undefined, [
-					"MISSING",
-				]),
-				envTask(
-					"two",
-					z.object({
-						N: z.coerce.number(),
-					}),
-				),
-			],
-			() => ({
-				N: "not-a-number",
-			}),
+			[envTask("one", undefined, ["MISSING"]), envTask("two", z.object({ N: z.coerce.number() }))],
+			() => ({ N: "not-a-number" }),
 		);
 		await expect(run).rejects.toBeInstanceOf(DunError);
 		const error = (await run.catch((e: unknown) => e)) as DunError;
@@ -470,21 +286,12 @@ describe("validateAll", () => {
 			"~standard": {
 				version: 1 as const,
 				vendor: "test",
-				validate: () => ({
-					issues: [
-						{
-							message: "whole env rejected",
-						},
-					],
-				}),
+				validate: () => ({ issues: [{ message: "whole env rejected" }] }),
 			},
 		};
-		const error = (await validateAll(
-			[
-				envTask("t", schema),
-			],
-			() => ({}),
-		).catch((e: unknown) => e)) as DunError;
+		const error = (await validateAll([envTask("t", schema)], () => ({})).catch(
+			(e: unknown) => e,
+		)) as DunError;
 		expect(error.message).toContain("  t: whole env rejected");
 	});
 });
