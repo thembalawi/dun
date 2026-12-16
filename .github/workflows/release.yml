@@ -33,7 +33,8 @@ on:
       - .github/workflows/release.yml
   workflow_dispatch:
 
-permissions: {}
+permissions:
+  contents: read
 
 concurrency:
   group: release
