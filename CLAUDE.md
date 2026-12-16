@@ -1,6 +1,6 @@
 # dun
 
-A typed task runner for Bun. Users write a `do.ts`; dun runs it as a dependency graph. Package `dun`, command `dun`, state in `.dun/`, environment variables `DUN_*`. Bun only, ESM, `engines.bun >= 1.4.0`.
+A typed task runner for Bun. Users write a `do.ts`; dun runs it as a dependency graph. Package `@mbalawi/dun`, command `dun`, state in `.dun/`, environment variables `DUN_*`. Bun only, ESM, `engines.bun >= 1.4.0`.
 
 ## Working rules
 
@@ -8,7 +8,7 @@ A typed task runner for Bun. Users write a `do.ts`; dun runs it as a dependency 
 - **The one npm exception** is the `publish` job of `.github/workflows/release.yml`: `npm publish` of the already built tarball. Why: npm exchanges the job's OIDC identity for a short-lived token and adds provenance; `bun publish` can do neither.
 - **Zero runtime dependencies.** `dependencies` stays empty; use Bun built-ins (`$`, `Bun.spawn`, `Bun.Glob`, `Bun.hash`, `node:util parseArgs`). Why: the package installs fast and has nothing to audit.
 - **Never publish, tag or push** unless asked. Releases go through the release workflow and its approval.
-- `.claude/settings.json` still allows every `git` and `bunx --bun` command, `bun run <file>`, `bun scripts/*` and dun tasks unprompted, and these can run any code, including a full `gh`; its deny list blocks only publishing and force pushes. The approval click on the `npm` environment is the real gate.
+- `.claude/settings.json` allows every `git` and `bunx --bun` command, `bun run <file>`, `bun scripts/*` and dun tasks unprompted, and these can run any code, including a full `gh`; its deny list blocks only publishing and force pushes. The approval click on the `npm` environment is the real gate.
 - **Secrets stay out of chat, commits, logs and files.** Why: the repository is public.
 - Never name another tool or a former name of this package in code, docs, tests or messages.
 - Commit messages: one imperative line saying what and why; a body only when the line cannot carry it.
@@ -16,9 +16,10 @@ A typed task runner for Bun. Users write a `do.ts`; dun runs it as a dependency 
 ## Verify
 
 - `bun run typecheck` runs `tsc --noEmit` under Bun and also checks the type tests in `test/types/`, `examples/` and `do.ts`.
-- `bun run lint` runs Biome (tabs, 120 columns); `bun run fix` applies it. Do not hand-format.
+- `bun run lint` runs type-aware Oxlint (`.oxlintrc.json`) and `oxfmt --check` (`.oxfmtrc.json`); `bun run fix` applies both. Do not hand-format.
+- A lint false alarm gets `// oxlint-disable-next-line <rule> -- <reason>` on the line before it. Oxfmt can move a line, so put the comment back above it after `bun run fix`.
 - `bun run test` runs the suite in parallel; one file: `bun test test/integration/cache.test.ts`.
-- `bun run build` writes `dist/` and `dist/reference.json`; `bun pm pack --dry-run` lists what ships (no `.map` files).
+- `bun run build` writes `dist/` and `dist/reference.json`. `bun pm pack --destination pack`, then `bun scripts/check-pack.ts pack/<file>.tgz`, fails when the tarball lacks an `exports` or `bin` target or ships a `.map` file.
 - `bun src/cli.ts check` runs typecheck, lint and test through the repo's own `do.ts`.
 - Done means typecheck, lint and test are green. Iterate with targeted tests; run all three before handing back.
 
@@ -62,6 +63,9 @@ A typed task runner for Bun. Users write a `do.ts`; dun runs it as a dependency 
 - Timing-sensitive tests poll with deadlines (`waitFor`), never fixed sleeps. Watch tests wait for the second occurrence of a marker.
 - Coverage is a report, not a gate. `bunfig.toml` lists the files only child processes run, each with its reason; run coverage serially (`bun run coverage`).
 
-## Releasing
+## Docs and releases
 
-- `release.yml`: a push to `main` that changes the version in `package.json` builds, waits for approval on the `npm` environment, publishes through trusted publishing, then tags `v<version>`.
+- A user-visible change updates `README.md` where it mentions the behaviour, `skills/dun/`, and `CHANGELOG.md`.
+- A release is one commit on `main`: the new `version` in `package.json` and a `## <version> - <YYYY-MM-DD>` section at the top of `CHANGELOG.md`. Why: `release.yml` cuts that section out by its exact heading for the GitHub Release notes, so never write `## v<version>` or a link there.
+- Version 0.x: a breaking change bumps the minor, a feature or fix bumps the patch. Docs, CI, tests and refactors get no version.
+- `release.yml`: a push to `main` that changes the version in `package.json` builds, waits for approval on the `npm` environment, publishes through trusted publishing with provenance, then tags `v<version>`.

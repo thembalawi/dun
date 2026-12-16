@@ -53,6 +53,18 @@ Bun 1.4 or newer. TypeScript 6 for typed `env` and `args` without a wrapper, wit
 
 Env files are read once the `--mode` is known, after `do.ts` has loaded: read their values inside a task (`ctx.env`, `$VAR`), not at module scope.
 
+## Contributing
+
+Bun 1.4 or newer is the only prerequisite.
+
+```sh
+bun install
+bun src/cli.ts check   # typecheck, lint and test through the repo's own do.ts
+bun run fix            # Oxlint fixes and Oxfmt formatting
+```
+
+dun has no runtime dependencies. A command, flag or environment variable is declared once, in `src/cli/registry.ts`. A user-visible change updates `README.md`, `skills/dun/` and `CHANGELOG.md`; `CLAUDE.md` has the full rules.
+
 ## License
 
 MIT. Not affiliated with Bun or Oven.

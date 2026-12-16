@@ -6,8 +6,7 @@ The latest release on npm.
 
 ## Reporting a vulnerability
 
-Report vulnerabilities privately through GitHub:
-[Report a vulnerability](https://github.com/thembalawi/dun/security/advisories/new).
+Report a vulnerability privately through GitHub's private vulnerability reporting: [Report a vulnerability](https://github.com/thembalawi/dun/security/advisories/new).
 
 Please do not open a public issue for a security report. You get a response within a week.
 
