@@ -62,7 +62,7 @@ const LIFECYCLE = new Set([
 ]);
 
 /** A script that just calls dun would recurse (or duplicate a do.ts task). */
-const CALLS_DUN = /^\s*(?:bunx\s+|bun\s+x\s+|npx\s+)?dun(?:\s|$)/;
+const CALLS_DUN = /^\s*(?:bunx\s+|bun\s+x\s+|bun\s+run\s+(?:--bun\s+)?|npx\s+)?dun(?:\s|$)/;
 
 export function readScripts(pkgPath: string): Record<string, string> {
 	try {

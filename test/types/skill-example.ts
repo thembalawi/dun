@@ -32,7 +32,7 @@ export default defineTasks(
 			protect: "prod",                                   // asks in prod; --yes skips
 			env: z.object({ VPS_HOST: z.string() }),           // validated before anything runs
 			run: async ({ exec, env }) => {
-				await exec(["ssh", `deploy@${env.VPS_HOST}`, "cd app && git pull && bunx --no-install dun up --mode prod"]);
+				await exec(["ssh", `deploy@${env.VPS_HOST}`, "cd app && git pull && bun run dun up --mode prod"]);
 			},
 		},
 		db: ns({ reset: { deps: ["backup"], run: "bun db/reset.ts" }, backup: "bun db/backup.ts" }),

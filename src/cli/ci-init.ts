@@ -52,7 +52,7 @@ jobs:
           persist-credentials: false
       - uses: ${uses(PINNED_ACTIONS.setupBun)}
       - run: bun install --frozen-lockfile
-      - run: bunx --no-install dun ci ${task}
+      - run: bun run dun ci ${task}
 `;
 }
 

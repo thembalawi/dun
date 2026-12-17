@@ -9,7 +9,7 @@ dun runs the tasks in a repo's `do.ts` (and its `package.json` scripts) as a dep
 
 ## Ground rules
 
-- Bun only: `bunx dun ...` or `dun ...` (a global dun hands over to the repo's installed copy). Never `npx`/`node`. In CI and on servers write `bunx --no-install dun`: the package is `@mbalawi/dun`, and a plain `bunx dun` where it is not installed would fetch an unrelated npm package named `dun`.
+- Bun only: `bun run dun ...` or `dun ...` (a global dun hands over to the repo's installed copy), in CI and on servers too. Never `npx`/`node`, and never `bunx dun`: the package is `@mbalawi/dun`, and where it is not installed yet bunx fetches an unrelated npm package named `dun`, while `bun run` only runs the installed copy.
 - **Look before you act.** `dun ls --json` lists every task with its deps, steps, flags (types, choices, required), `readonly`/`destructive` tags and whether it asks for confirmation. `dun <task> --help` shows one task. `dun explain <task>` shows the plan without running it.
 - **Never pass `--yes` on your own.** A task with `protect`/`confirm` asks before running; with no terminal it refuses. Only add `--yes` after the user explicitly agreed to run that task now. Prefer tasks marked `readonly: true` for unattended work; under `DUN_READONLY=1` dun refuses everything else.
 - **Env values are masked.** `dun --print-env <task>` and piped logs hide secret-looking values (keys with `SECRET`, `TOKEN`, `PASSWORD`, `KEY`, `AUTH` and the like). Never add `--reveal` or `DUN_NO_MASK=1` on your own, and never paste a revealed value into chat, a file or a commit.
@@ -66,7 +66,7 @@ export default defineTasks(
 			protect: "prod",                                   // asks in prod; --yes skips
 			env: z.object({ VPS_HOST: z.string() }),           // validated before anything runs
 			run: async ({ exec, env }) => {
-				await exec(["ssh", `deploy@${env.VPS_HOST}`, "cd app && git pull && bunx --no-install dun up --mode prod"]);
+				await exec(["ssh", `deploy@${env.VPS_HOST}`, "cd app && git pull && bun run dun up --mode prod"]);
 			},
 		},
 		db: ns({ reset: { deps: ["backup"], run: "bun db/reset.ts" }, backup: "bun db/backup.ts" }),
@@ -91,7 +91,7 @@ Full field list, flag forms and context: [references/do-ts.md](references/do-ts.
 ## CI, hooks, services
 
 ```sh
-bunx --no-install dun ci check                  # in GitHub Actions: only what changed, folded logs, annotations
+bun run dun ci check                            # in GitHub Actions: only what changed, folded logs, annotations
 dun ci init                        # writes .github/workflows/ci.yml
 dun affected deploy --github-output   # deploy=true|false for `if:` conditions
 dun hooks install                  # install the hooks declared in do.ts

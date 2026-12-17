@@ -26,6 +26,8 @@ describe("package.json scripts", () => {
 					prepare: "git config core.hooksPath .githooks",
 					postinstall: "patch",
 					gate: "bunx dun gate",
+					verify: "bun run dun verify",
+					ship: "bun run --bun dun deploy",
 					check: "dun check",
 					dun: "bun src/cli.ts",
 					lint: "biome check .",

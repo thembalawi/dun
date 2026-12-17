@@ -81,8 +81,8 @@ jobs:
           printf '{ "name": "scratch", "private": true }\n' > package.json
           bun add "file:$tarball"
           printf 'import { defineTasks } from "@mbalawi/dun";\nexport default defineTasks({ ok: { run: () => console.log("shim works") } });\n' > do.ts
-          # --no-install: fail rather than fetch dun from the registry.
-          bunx --no-install dun --color=never ok | grep "shim works"
+          # bun run runs only the installed bin and never fetches from the registry.
+          bun run dun --color=never ok | grep "shim works"
           # Every subpath export resolves from the installed package.
           printf '%s\n' \
             'import reference from "@mbalawi/dun/reference.json";' \

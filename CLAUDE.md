@@ -8,7 +8,8 @@ A typed task runner for Bun. Users write a `do.ts`; dun runs it as a dependency 
 - **The one npm exception** is the `publish` job of `.github/workflows/release.yml`: `npm publish` of the already built tarball. Why: npm exchanges the job's OIDC identity for a short-lived token and adds provenance; `bun publish` can do neither.
 - **Zero runtime dependencies.** `dependencies` stays empty; use Bun built-ins (`$`, `Bun.spawn`, `Bun.Glob`, `Bun.hash`, `node:util parseArgs`). Why: the package installs fast and has nothing to audit.
 - **Never publish, tag or push** unless asked. Releases go through the release workflow and its approval.
-- `.claude/settings.json` allows every `git` and `bunx --bun` command, `bun run <file>`, `bun scripts/*` and dun tasks unprompted, and these can run any code, including a full `gh`; its deny list blocks only publishing and force pushes. The approval click on the `npm` environment is the real gate.
+- `.claude/settings.json` allows every `git` and `bunx --bun` command, `bun run <file>`, `bun scripts/*` and dun tasks unprompted, and these can run any code, including a full `gh`; its deny list blocks publishing, force pushes, `bun x` and dun run through `bunx`. The approval click on the `npm` environment is the real gate.
+- Run dun here as `bun src/cli.ts` or `bun run --bun dun`, never through `bunx`. Why: the repo does not install itself, so `bunx dun` fetches an unrelated npm package named `dun`.
 - **Secrets stay out of chat, commits, logs and files.** Why: the repository is public.
 - Never name another tool or a former name of this package in code, docs, tests or messages.
 - Commit messages: one imperative line saying what and why; a body only when the line cannot carry it.

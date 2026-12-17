@@ -77,16 +77,16 @@ Run `dun hooks install` once per clone. It writes into the hooks directory git a
   with: { fetch-depth: 0 }
 - uses: oven-sh/setup-bun@<commit sha>
 - run: bun install --frozen-lockfile
-- run: bunx --no-install dun ci check
+- run: bun run dun ci check
 ```
 
 `dun ci init` writes this with every action pinned to a commit SHA. To gate a job on changes (replaces dorny/paths-filter), give the task `inputs` and:
 
 ```yaml
 - id: changes
-  run: bunx --no-install dun affected deploy --github-output
+  run: bun run dun affected deploy --github-output
 - if: steps.changes.outputs.deploy == 'true'
-  run: bunx --no-install dun deploy --mode prod --yes
+  run: bun run dun deploy --mode prod --yes
 ```
 
 ## makefile deploys over ssh
@@ -101,7 +101,7 @@ deploy: {
 	run: async (ctx) => {
 		await using vps = await ssh(ctx, ctx.env.VPS);
 		await vps.$`cd ~/app && git fetch origin && git reset --hard origin/main`;
-		await vps.$`cd ~/app && bunx --no-install dun up --mode prod`.tty();
+		await vps.$`cd ~/app && bun run dun up --mode prod`.tty();
 	},
 },
 ```

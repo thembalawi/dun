@@ -21,13 +21,13 @@ describe("ci init", () => {
 		expect(yaml).toContain("permissions:\n  contents: read");
 		expect(yaml).toContain("fetch-depth: 0");
 		expect(yaml).toContain("branches: [main]");
-		expect(yaml).toContain("bunx --no-install dun ci check");
+		expect(yaml).toContain("bun run dun ci check");
 	});
 
 	test("job ids are made safe; the task name stays as written in the command", () => {
 		const yaml = ciWorkflow("ci:all", "trunk");
 		expect(yaml).toContain("  ci-all:\n");
-		expect(yaml).toContain("bunx --no-install dun ci ci:all");
+		expect(yaml).toContain("bun run dun ci ci:all");
 		expect(yaml).toContain("branches: [trunk]");
 	});
 
@@ -38,7 +38,7 @@ describe("ci init", () => {
 		const yaml = readFileSync(join(dir, ".github", "workflows", "ci.yml"), "utf8");
 		expect(yaml).toContain(`actions/checkout@${PINNED_ACTIONS.checkout.sha}`);
 		expect(yaml).toContain(`oven-sh/setup-bun@${PINNED_ACTIONS.setupBun.sha}`);
-		expect(yaml).toContain("bunx --no-install dun ci gate");
+		expect(yaml).toContain("bun run dun ci gate");
 		const again = await runCli(dir, ["ci", "init"]);
 		expect(again.exitCode).toBe(2);
 		const forced = await runCli(dir, ["ci", "init", "--force"]);

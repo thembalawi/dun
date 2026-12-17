@@ -30,7 +30,7 @@ describe("dun ci", () => {
 		const first = await runCli(dir, ["ci", "init"]);
 		expect(first.exitCode).toBe(0);
 		const yaml = readFileSync(join(dir, ".github", "workflows", "ci.yml"), "utf8");
-		expect(yaml).toContain("bunx --no-install dun ci");
+		expect(yaml).toContain("bun run dun ci");
 		const again = await runCli(dir, ["ci", "init"]);
 		expect(again.exitCode).toBe(2);
 	});
