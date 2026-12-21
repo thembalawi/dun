@@ -24,11 +24,6 @@
 		"deny": [
 			"Bash(bun publish)",
 			"Bash(bun publish *)",
-			"Bash(bun x *)",
-			"Bash(bunx dun*)",
-			"Bash(bunx --bun dun*)",
-			"Bash(bunx --no-install dun*)",
-			"Bash(bunx --bun npm *)",
 			"Bash(git push --force*)",
 			"Bash(git push -f*)",
 			"Bash(git push * --force*)",
