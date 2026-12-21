@@ -4,7 +4,7 @@ A typed task runner for Bun. Users write a `do.ts`; dun runs it as a dependency 
 
 ## Working rules
 
-- **Bun only.** `bun install`, `bun run`, `bun test`, `bun <file>`, `bunx --bun <bin>`. Never `node`, `npx`, `pnpm`, `yarn` or `corepack`. Why: Node silently runs any bin with a `node` shebang, and dun is tested only on Bun.
+- **Bun only.** `bun install`, `bun run`, `bun test`, `bun <file>`, `bunx --bun --no-install <bin>`. Never `node`, `npx`, `pnpm`, `yarn` or `corepack`. Why: Node silently runs any bin with a `node` shebang, and dun is tested only on Bun.
 - **The one npm exception** is the `publish` job of `.github/workflows/release.yml`: `npm publish` of the already built tarball. Why: npm exchanges the job's OIDC identity for a short-lived token and adds provenance; `bun publish` can do neither.
 - **Zero runtime dependencies.** `dependencies` stays empty; use Bun built-ins (`$`, `Bun.spawn`, `Bun.Glob`, `Bun.hash`, `node:util parseArgs`). Why: the package installs fast and has nothing to audit.
 - **Never publish, tag or push** unless asked. Releases go through the release workflow and its approval.
