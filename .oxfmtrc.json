@@ -3,5 +3,5 @@
 	"useTabs": true,
 	"objectWrap": "collapse",
 	"sortImports": true,
-	"ignorePatterns": ["*.md", "media/scenes/*.json", "test/types/skill-example.ts"]
+	"ignorePatterns": ["*.md", "media/scenes/*.json"]
 }

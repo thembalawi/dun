@@ -16,10 +16,10 @@ A typed task runner for Bun. Users write a `do.ts`; dun runs it as a dependency 
 
 ## Verify
 
-- `bun run typecheck` runs `tsc --noEmit` under Bun and also checks the type tests in `test/types/`, `examples/` and `do.ts`.
+- `bun run typecheck` runs `tsc --noEmit` under Bun and also checks the type tests in `tests/types/`, `examples/` and `do.ts`.
 - `bun run lint` runs type-aware Oxlint (`.oxlintrc.json`) and `oxfmt --check` (`.oxfmtrc.json`); `bun run fix` applies both. Do not hand-format.
 - A lint false alarm gets `// oxlint-disable-next-line <rule> -- <reason>` on the line before it. Oxfmt can move a line, so put the comment back above it after `bun run fix`.
-- `bun run test` runs the suite in parallel; one file: `bun test test/integration/cache.test.ts`.
+- `bun run test` runs the suite in parallel; one file: `bun test tests/caching/staleResults.test.ts`.
 - `bun run build` writes `dist/` and `dist/reference.json`. `bun pm pack --destination pack`, then `bun scripts/check-pack.ts pack/<file>.tgz`, fails when the tarball lacks an `exports` or `bin` target or ships a `.map` file.
 - `bun src/cli.ts check` runs typecheck, lint and test through the repo's own `do.ts`.
 - Done means typecheck, lint and test are green. Iterate with targeted tests; run all three before handing back.
@@ -41,7 +41,7 @@ A typed task runner for Bun. Users write a `do.ts`; dun runs it as a dependency 
 ## The registry rule
 
 - `src/cli/registry.ts` is the only place a command, flag or environment variable is declared. Parsing, `--help`, completion and `dist/reference.json` read from it. Why: five hand-kept lists drifted apart before.
-- A new flag is one entry there, then its behaviour. `test/integration/registry-agreement.test.ts` fails when help or completion names something the registry does not.
+- A new flag is one entry there, then its behaviour.
 - `__worker` and `__complete` stay out of help and completion.
 - `src/cli.ts` statically imports only `cli/local`, `cli/parse`, `core/errors` and `core/logger`; every command is a dynamic import. Why: startup time.
 
@@ -49,20 +49,20 @@ A typed task runner for Bun. Users write a `do.ts`; dun runs it as a dependency 
 
 - Path alias `~/*` is `src/*`. `src/index.ts` and `src/types.ts` use relative imports; their emitted declarations must not contain `~`.
 - `src/types.ts` is type-only; StandardSchemaV1 is inlined, so no schema library.
-- Examples in `examples/` and the do.ts example in `skills/dun/SKILL.md` import from `"dun"`; `tsconfig.json` maps that name to `src/`. The skill's example is byte-identical to `test/types/skill-example.ts` (`test/unit/skill.test.ts`).
+- Examples in `examples/` and the do.ts example in `skills/dun/SKILL.md` import from `"dun"`; `tsconfig.json` maps that name to `src/`.
 - Errors: throw `DunError(code, message, detail)`; exit codes 0, 1, 2, 3 and 130 map from the code (`src/core/errors.ts`).
-- stderr lines go through `stderrLine` (`src/core/logger.ts`), never `console.error`. Why: Bun paints `console.error` red under `FORCE_COLOR=1`, which piped tasks get (`test/unit/stderr.test.ts`).
+- stderr lines go through `stderrLine` (`src/core/logger.ts`), never `console.error`. Why: Bun paints `console.error` red under `FORCE_COLOR=1`, which piped tasks get.
 - A task's error text is masked once in `makeStart` (`src/cli/run.ts`) before the status line, the report, the final error and CI annotations read it.
 - `verbatimModuleSyntax` is on, so use `import type`. `noUncheckedIndexedAccess` is on.
 - `scripts/build.ts` reads its entries from `exports` and `bin` in `package.json`. A new subpath is an `exports` entry and a `src/<name>.ts`.
 
 ## Tests
 
-- Integration tests spawn the real CLI (`runCli` in `test/integration/helpers.ts`) against `test/fixtures/<name>/`. A test that copies a fixture to a temp directory uses `copyFixture`, which rewrites the fixture's import of `src/index`.
+- A test exists only for behaviour that is hard to get right and breaks without anyone noticing: scheduling, stopping processes, the cache, modes, guards, arguments, secrets. None per file, none that pins a text, a config or a list.
+- They live in `tests/<area>/`, one suite per behaviour, named for what it proves; none sits beside source.
+- Suites spawn the real CLI (`runCli` in `tests/helpers.ts`) against `tests/fixtures/<name>/`. A test that copies a fixture to a temp directory uses `copyFixture`, which rewrites the fixture's import of `src/index`.
 - `bun test` sets `NODE_ENV=test` in spawned CLIs. Pass `NODE_ENV: "development"` to test the `.env.local` layer.
-- Usage-log tests clear `CI`, `AI_AGENT`, `CLAUDECODE` and `DUN_NESTED`, because the suite may run under an agent or inside a dun task.
-- Timing-sensitive tests poll with deadlines (`waitFor`), never fixed sleeps. Watch tests wait for the second occurrence of a marker.
-- Coverage is a report, not a gate. `bunfig.toml` lists the files only child processes run, each with its reason; run coverage serially (`bun run coverage`).
+- Timing-sensitive tests poll with deadlines (`waitFor`), never fixed sleeps.
 
 ## Docs and releases
 

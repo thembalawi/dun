@@ -21,6 +21,6 @@
 		},
 		"resolveJsonModule": true
 	},
-	"include": ["src", "test", "do.ts", "scripts", "examples"],
-	"exclude": ["test/fixtures/**/node_modules", "dist"]
+	"include": ["src", "tests", "do.ts", "scripts", "examples"],
+	"exclude": ["tests/fixtures/**/node_modules", "dist"]
 }
