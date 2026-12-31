@@ -23,7 +23,7 @@ function truncatedList(items: string[]): string {
 export function reasonText(reason: MissReason): string {
 	switch (reason.kind) {
 		case "no-manifest":
-			return "no previous run";
+			return "the last run failed or none ran yet";
 		case "forced":
 			return "--force";
 		case "def-changed":
