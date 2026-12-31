@@ -7,6 +7,10 @@ All notable changes to dun are documented here. The format follows
 The release workflow creates a git tag (`v<version>`) and a GitHub Release for
 each version it publishes.
 
+## Unreleased
+
+- A `finally` task is guarded like the rest of the plan: its secrets are masked, and `DUN_READONLY`, `protect` and `confirm` refuse or ask before anything runs.
+
 ## 0.1.1 - 2026-12-14
 
 - Published by the release workflow with npm provenance, so the npm page links this version to the exact commit and workflow run that built it. No behaviour change.

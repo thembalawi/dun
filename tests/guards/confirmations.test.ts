@@ -2,9 +2,20 @@
 
 import { describe, expect, test } from "bun:test";
 
-import { copyFixture, runCli, runWithInput } from "../helpers";
+import { copyFixture, runCli, runWithInput, tempProject } from "../helpers";
 
 const RELEASE = copyFixture("release");
+
+const FINALLY = tempProject("finally-guards", {
+	"do.ts": `import { defineTasks } from "{{dun}}";
+export default defineTasks({
+	look: { readonly: true, finally: ["wipe"], run: "echo LOOKED" },
+	wipe: "echo WIPED",
+	ship: { finally: ["ask"], run: "echo SHIPPED" },
+	ask: { confirm: "Really?", run: "echo ASK RAN" },
+});
+`,
+});
 
 describe("protect / confirm", () => {
 	test("without a terminal, a protected task is refused", async () => {
@@ -18,6 +29,14 @@ describe("protect / confirm", () => {
 		const r = await runCli(RELEASE, ["--mode", "prod", "--yes", "db:reset"]);
 		expect(r.exitCode).toBe(0);
 		expect(r.stdout).toContain("DB RESET in prod");
+	});
+
+	test("a finally task that asks is refused before anything runs", async () => {
+		const r = await runCli(FINALLY, ["ship"]);
+		expect(r.exitCode).toBe(2);
+		expect(r.stderr).toContain("--yes");
+		expect(r.stdout).not.toContain("SHIPPED");
+		expect(r.stdout).not.toContain("ASK RAN");
 	});
 
 	test("protect only applies in its modes", async () => {
@@ -44,5 +63,13 @@ describe("readonly guard", () => {
 		const allowed = await runCli(RELEASE, ["audit"], { DUN_READONLY: "1" });
 		expect(allowed.exitCode).toBe(0);
 		expect(allowed.stdout).toContain("AUDIT OK");
+	});
+
+	test("a finally task not marked readonly is refused before anything runs", async () => {
+		const r = await runCli(FINALLY, ["look"], { DUN_READONLY: "1" });
+		expect(r.exitCode).toBe(2);
+		expect(r.stderr).toContain("DUN_READONLY");
+		expect(r.stdout).not.toContain("LOOKED");
+		expect(r.stdout).not.toContain("WIPED");
 	});
 });

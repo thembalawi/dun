@@ -393,23 +393,21 @@ export async function preparePlan(
 		target = planTasks.get(target.name) ?? target;
 	}
 
-	assertReadonlyAllowed(planned);
-	// `finally` tasks run after the main run; refuse a disallowed mode now, not then.
+	// `finally` tasks run after the main run: guard, confirm and mask for them now, not then.
 	const owedFinally = subgraphFor(
 		planTasks,
 		planned.flatMap((task) => task.finally),
 	);
-	assertModesAllowed(
-		[
-			...planned,
-			...[...owedFinally]
-				.filter((name) => !subset.has(name))
-				.map((name) => planTasks.get(name) as Task),
-		],
-		mode,
-	);
+	const everyTask = [
+		...planned,
+		...[...owedFinally]
+			.filter((name) => !subset.has(name))
+			.map((name) => planTasks.get(name) as Task),
+	];
+	assertReadonlyAllowed(everyTask);
+	assertModesAllowed(everyTask, mode);
 	if (runFlags.dry === false) {
-		confirmPlan(planned, mode, runFlags.yes);
+		confirmPlan(everyTask, mode, runFlags.yes);
 	}
 	// Validate every schema in the plan before anything runs.
 	const envOutputs = await validateAll(planned, envFor);
@@ -435,7 +433,7 @@ export async function preparePlan(
 			rest: [...input.rest],
 			env,
 			envFor,
-			secrets: secretsFor(planned),
+			secrets: secretsFor(everyTask),
 			envOutputs,
 			subset,
 			fingerprints: new Map(),

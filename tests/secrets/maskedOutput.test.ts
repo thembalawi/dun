@@ -58,6 +58,19 @@ describe("secret masking", () => {
 		expect(json.stderr).toContain("::add-mask::supersecretvalue123");
 	});
 
+	test("a finally task's own env files are masked too", async () => {
+		const owed = project({
+			".env.platform": "PLATFORM_TOKEN=finallysecret456\n",
+			"do.ts": doTs(`
+	deploy: { finally: ["cleanup"], run: "echo deployed" },
+	cleanup: { envFiles: [".env.platform"], run: "echo leak=$PLATFORM_TOKEN" },`),
+		});
+		const r = await runCli(owed, ["deploy"], OUTSIDE_ACTIONS);
+		expect(r.exitCode).toBe(0);
+		expect(r.stdout).toContain("leak=***");
+		expect(r.stdout).not.toContain("finallysecret456");
+	});
+
 	test("a function task's logger is masked too", async () => {
 		const r = await runCli(dir, ["fn"], OUTSIDE_ACTIONS);
 		expect(r.exitCode).toBe(0);
