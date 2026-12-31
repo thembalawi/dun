@@ -548,6 +548,20 @@ function changedKeys(previous: Record<string, string>, current: Record<string, s
 }
 
 /**
+ * Forget the task's last result before its body runs: the body may overwrite
+ * the outputs and then fail, and the old manifest would call them current as
+ * soon as the inputs are put back. Never throws, like writeCache.
+ */
+export function dropCache(rootDir: string, task: Task): void {
+	try {
+		rmSync(manifestPath(rootDir, task.name), { force: true });
+	} catch (error) {
+		const message = error instanceof Error ? error.message : String(error);
+		stderrLine(`warning: could not clear cache for ${task.name} (${message})`);
+	}
+}
+
+/**
  * Persist the manifest after a successful run. Never throws: an unwritable
  * .dun (read-only checkout, full disk) must not turn a green task into a
  * failure — the task simply stays uncached.

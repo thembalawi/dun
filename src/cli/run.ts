@@ -20,7 +20,7 @@ import type { Command, GlobalFlags } from "~/cli/parse";
 import type { SharedRunState } from "~/cli/plan";
 import { planFinally, preparePlan } from "~/cli/plan";
 import type { CacheDecision } from "~/core/cache";
-import { cacheable, checkCache, writeCache } from "~/core/cache";
+import { cacheable, checkCache, dropCache, writeCache } from "~/core/cache";
 import { type Profile, startChildTask } from "~/core/child";
 import { DunError, EXIT } from "~/core/errors";
 import {
@@ -418,6 +418,10 @@ export function makeStart(
 				});
 				printStatus(task, result);
 				return settled(result);
+			}
+
+			if (cacheable(task)) {
+				dropCache(state.project.rootDir, task);
 			}
 
 			const lifecycle = lifecycleFor(task);

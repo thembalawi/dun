@@ -79,6 +79,40 @@ describe("fingerprint cache", () => {
 	});
 });
 
+describe("a run that fails after writing its outputs", () => {
+	test("putting the old input back runs again, not cached over the broken output", async () => {
+		const project = tempProject("cache-failed", {
+			"do.ts": `import { defineTasks } from "{{dun}}";
+
+export default defineTasks({
+	build: {
+		inputs: ["in.txt"],
+		outputs: ["out.txt"],
+		run: async () => {
+			const text = await Bun.file("in.txt").text();
+			await Bun.write("out.txt", text);
+			if (text === "bad") throw new Error("bad input");
+		},
+	},
+});
+`,
+			"in.txt": "good",
+		});
+		try {
+			expect((await runCli(project, ["build"])).exitCode).toBe(0);
+			writeFileSync(join(project, "in.txt"), "bad");
+			expect((await runCli(project, ["build"])).exitCode).toBe(1);
+			writeFileSync(join(project, "in.txt"), "good");
+			const back = await runCli(project, ["build"]);
+			expect(back.exitCode).toBe(0);
+			expect(back.stderr).not.toContain("(cached)");
+			expect(await Bun.file(join(project, "out.txt")).text()).toBe("good");
+		} finally {
+			rmSync(project, { recursive: true, force: true });
+		}
+	});
+});
+
 /** A project with modes, env files and three cacheable tasks: no env, an env list, and env: []. */
 const MODES_DO_TS = `import { defineTasks } from "{{dun}}";
 

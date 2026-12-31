@@ -10,6 +10,7 @@ each version it publishes.
 ## Unreleased
 
 - A `finally` task is guarded like the rest of the plan: its secrets are masked, and `DUN_READONLY`, `protect` and `confirm` refuse or ask before anything runs.
+- A run that fails after writing part of its outputs is no longer reported as cached when its inputs are put back.
 
 ## 0.1.1 - 2026-12-14
 
