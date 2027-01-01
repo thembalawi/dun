@@ -1,7 +1,6 @@
 name: CI
 
 # Every action is pinned by full commit SHA; the comment names its release.
-# Dependabot (monthly) bumps the SHA and the comment together.
 
 on:
   push:

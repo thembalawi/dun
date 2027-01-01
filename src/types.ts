@@ -96,17 +96,13 @@ type InferSpec<S> = S extends { type: "boolean" }
 
 type InferArg<S> = S extends StandardSchemaV1 ? StandardSchemaV1.InferOutput<S> : InferSpec<S>;
 
-export type InferArgs<A> = {
-	readonly [K in keyof A]: InferArg<A[K]>;
-};
+export type InferArgs<A> = { readonly [K in keyof A]: InferArg<A[K]> };
 
 /** The raw resolved env map when a task declares no schema. */
 export type RawEnv = Readonly<Record<string, string | undefined>>;
 
 /** `ctx.env` for a task that lists its env keys: each one is set (the run fails before it starts otherwise). */
-export type EnvKeys<K extends string> = {
-	readonly [P in K]: string;
-};
+export type EnvKeys<K extends string> = { readonly [P in K]: string };
 
 /** `env` as a task declares it: a Standard Schema, or the list of key names it reads (`[]` = none). */
 export type EnvDecl = StandardSchemaV1 | readonly string[];
@@ -530,15 +526,9 @@ export type FlatNames<D, N> = {
  */
 type EntryShape<E, A, Dp, St, Fi, D, Names extends string, Mode extends string> = {
 	[K in keyof E]: { env?: StandardSchemaV1<unknown, E[K]> | readonly E[K][] };
-} & {
-	[K in keyof A]: { args?: A[K] & Record<string, ArgDecl> };
-} & {
+} & { [K in keyof A]: { args?: A[K] & Record<string, ArgDecl> } } & {
 	[K in keyof Dp]: { deps?: Dp[K] };
-} & {
-	[K in keyof St]: { steps?: St[K] };
-} & {
-	[K in keyof Fi]: { finally?: Fi[K] };
-} & {
+} & { [K in keyof St]: { steps?: St[K] } } & { [K in keyof Fi]: { finally?: Fi[K] } } & {
 	[K in keyof D]:
 		| Command
 		| Namespace
@@ -635,9 +625,7 @@ export type DefineInput<E, A, Dp, St, Fi, D, N, Mode extends string> = EntryShap
 	D,
 	NoInfer<FlatNames<D, N>>,
 	Mode
-> & {
-	[K in keyof N]: { readonly "~ns"?: N[K] };
-} & {
+> & { [K in keyof N]: { readonly "~ns"?: N[K] } } & {
 	// Over keyof D, not keyof N: a second reverse mapping over N would add
 	// empty inference candidates and lose the namespace contents.
 	// `task()` entries are BuiltEntry (deps unchecked there), so their dep
@@ -660,6 +648,4 @@ export type NsInput<E, A, Dp, St, Fi, D> = EntryShape<E, A, Dp, St, Fi, D, strin
 export type { NsShape };
 
 /** `defineTasks` result: one entry per key. */
-export type DefinedTasks<D> = {
-	readonly [K in keyof D]: TaskEntry;
-};
+export type DefinedTasks<D> = { readonly [K in keyof D]: TaskEntry };
